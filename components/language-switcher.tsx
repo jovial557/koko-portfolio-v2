@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useLayoutEffect, useRef } from "react";
 import { localizedPath, type Locale } from "@/i18n/routing";
 import { queueLocaleScramble, resumeLocaleScramble } from "./locale-scramble";
+import styles from "./language-switcher.module.css";
 
 const preferenceKey = "koko-language";
 
@@ -84,16 +85,16 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
   return (
     <button
       type="button"
-      className="language-switcher"
+      className={styles.switcher}
       role="switch"
       aria-label={label}
       aria-checked={japanese}
       onClick={() => void toggle()}
     >
-      <span className="language-track" aria-hidden="true">
-        <span ref={indicator} className="language-indicator" />
-        <span className="language-option">EN</span>
-        <span className="language-option">JP</span>
+      <span className={styles.track} aria-hidden="true">
+        <span ref={indicator} className={styles.indicator} />
+        <span className={styles.option} data-active={!japanese}>EN</span>
+        <span className={styles.option} data-active={japanese}>JP</span>
       </span>
     </button>
   );

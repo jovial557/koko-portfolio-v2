@@ -79,14 +79,14 @@ export default async function HomePage() {
   return (
     <main id="main-content" lang={locale} className="homepage" tabIndex={-1}>
       <section className="intro" aria-labelledby={portfolioSections.introduction.elementId}>
-        <h1 data-locale-text id={portfolioSections.introduction.elementId}>{t("title")}</h1>
+        <h1 data-locale-text="intro-title" id={portfolioSections.introduction.elementId}>{t("title")}</h1>
         <PlayfulAbout previews={previews}>
           <div className="intro-columns">
             <div>
-              <p data-locale-text>{t.rich("first", introStyles)}</p>
-              <p data-locale-text>{t.rich("second", introStyles)}</p>
+              <p data-locale-text="intro-first">{t.rich("first", introStyles)}</p>
+              <p data-locale-text="intro-second">{t.rich("second", introStyles)}</p>
             </div>
-            <p data-locale-text>{t.rich("third", introStyles)}</p>
+            <p data-locale-text="intro-third">{t.rich("third", introStyles)}</p>
           </div>
         </PlayfulAbout>
       </section>
