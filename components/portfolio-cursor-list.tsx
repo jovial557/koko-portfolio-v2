@@ -169,7 +169,7 @@ function InlinePreview({ id, project, viewProject, reduced }: {
               textUnderlineOffset: 4,
             }}
           >
-            {viewProject}
+            <span data-locale-text>{viewProject}</span>
           </a>
         )}
       </div>
@@ -299,8 +299,8 @@ export function PortfolioCursorList({ projects, viewProject }: { projects: Proje
           const row = (
             <>
               <motion.span className="project-number" aria-hidden="true" animate={{ opacity }} transition={rowTransition}>{number}</motion.span>
-              <motion.span className="project-title" style={{ textDecorationLine: "none" }} animate={{ opacity, x: selected && !reduced ? settings.shift : 0 }} transition={rowTransition}>{title}</motion.span>
-              <motion.span className="project-category" animate={{ opacity }} transition={rowTransition}>{category}</motion.span>
+              <motion.span className="project-title" data-locale-text style={{ textDecorationLine: "none" }} animate={{ opacity, x: selected && !reduced ? settings.shift : 0 }} transition={rowTransition}>{title}</motion.span>
+              <motion.span className="project-category" data-locale-text animate={{ opacity }} transition={rowTransition}>{category}</motion.span>
             </>
           );
           const events = {

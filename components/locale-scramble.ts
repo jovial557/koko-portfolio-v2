@@ -1,0 +1,218 @@
+import type { Locale } from "@/i18n/routing";
+import { randomScrambleCharacter, runScramble } from "./text-scramble";
+
+const textSelector = "[data-locale-text]";
+const highlightName = "locale-scramble";
+const progressiveWindow = 10;
+const progressiveSteps = 18;
+
+const transitionKey = "koko-locale-transition";
+let pendingFrame = 0;
+let stopActiveScramble: (() => void) | undefined;
+let checkedTransition = false;
+
+type LocaleTransition = { locale: Locale; pathname: string; x: number; y: number; expires: number };
+
+export function queueLocaleScramble(locale: Locale, pathname: string) {
+  checkedTransition = true;
+  const transition = { locale, pathname, x: scrollX, y: scrollY, expires: Date.now() + 10000 };
+  try {
+    sessionStorage.setItem(transitionKey, JSON.stringify(transition));
+  } catch {
+    // The in-document transition also works without storage.
+  }
+  scheduleLocaleScramble(transition, false);
+}
+
+export function resumeLocaleScramble(locale: Locale) {
+  if (checkedTransition) return;
+  checkedTransition = true;
+  try {
+    const value = sessionStorage.getItem(transitionKey);
+    if (!value) return;
+    const transition = JSON.parse(value) as LocaleTransition;
+    if (transition.locale !== locale || transition.pathname !== location.pathname || transition.expires < Date.now()) {
+      sessionStorage.removeItem(transitionKey);
+      return;
+    }
+    scheduleLocaleScramble(transition, true);
+  } catch {
+    // The correct page can still render when browser storage is unavailable.
+  }
+}
+
+function scheduleLocaleScramble({ locale, pathname, x, y, expires }: LocaleTransition, restoreScroll: boolean) {
+  cancelAnimationFrame(pendingFrame);
+  stopActiveScramble?.();
+  stopActiveScramble = undefined;
+
+  function waitForPage() {
+    if (location.pathname === pathname) {
+      // Next can retain the outgoing page offscreen in its router cache.
+      const pages = document.querySelectorAll(`main[lang="${locale}"]`);
+      if (Array.from(pages).some((page) => page.getBoundingClientRect().width > 0)) {
+        if (restoreScroll) window.scrollTo({ left: x, top: y, behavior: "instant" });
+        try {
+          sessionStorage.removeItem(transitionKey);
+        } catch {
+          // Storage is only needed if the router loads a fresh document.
+        }
+        stopActiveScramble = scrambleLocalizedText(locale, pathname);
+        return;
+      }
+    }
+    if (Date.now() < expires) pendingFrame = requestAnimationFrame(waitForPage);
+  }
+
+  pendingFrame = requestAnimationFrame(waitForPage);
+}
+
+type Glyph = {
+  node: Text;
+  text: string;
+  start: number;
+  end: number;
+};
+
+function* segments(text: string, segmenter?: Intl.Segmenter) {
+  if (segmenter) {
+    yield* segmenter.segment(text);
+    return;
+  }
+  let index = 0;
+  for (const segment of text) {
+    yield { segment, index };
+    index += segment.length;
+  }
+}
+
+function readText(locale: Locale) {
+  const segmenter = typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter(locale, { granularity: "grapheme" })
+    : undefined;
+  const targets = [];
+  for (const element of document.querySelectorAll<HTMLElement>(textSelector)) {
+    if (!element.getClientRects().length) continue;
+    const glyphs: Glyph[] = [];
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      const parent = node.parentElement;
+      if (parent?.closest(textSelector) !== element || parent.closest("[hidden], [data-scramble-ignore]")) continue;
+      const hidden = parent.closest("[aria-hidden='true']");
+      if (hidden && hidden !== element && element.contains(hidden)) continue;
+      for (const { segment, index } of segments(node.data, segmenter)) {
+        if (!/^[\p{L}\p{N}]/u.test(segment)) continue;
+        glyphs.push({ node, text: node.data, start: index, end: index + segment.length });
+      }
+    }
+    const progressive = element.matches("p") || glyphs.length > 32;
+    const stride = progressive ? Math.ceil(glyphs.length / progressiveSteps) : 1;
+    const windowSize = progressive ? Math.max(progressiveWindow, stride) : glyphs.length;
+    if (glyphs.length) targets.push({ glyphs, stride, windowSize });
+  }
+  return targets;
+}
+
+function textBackground(element: HTMLElement) {
+  for (let parent: HTMLElement | null = element; parent; parent = parent.parentElement) {
+    const color = getComputedStyle(parent).backgroundColor;
+    if (color !== "transparent" && color !== "rgba(0, 0, 0, 0)") return color;
+  }
+  return "var(--surface)";
+}
+
+function scrambleLocalizedText(locale: Locale, pathname: string) {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  if (reduced.matches) return;
+  const highlights = typeof globalThis.Highlight === "function" ? globalThis.CSS?.highlights : undefined;
+  const backgrounds = new Map<HTMLElement, string>();
+
+  const targets = readText(locale);
+  if (!targets.length) return;
+
+  // Ranges mask only the changing glyphs. The original text and media still
+  // determine line breaks, layout, selection, and accessible names.
+  const overlay = document.createElement("div");
+  overlay.className = "locale-scramble-overlay";
+  overlay.setAttribute("aria-hidden", "true");
+  document.body.append(overlay);
+
+  function render(resolved: number) {
+    const highlight = highlights ? new Highlight() : undefined;
+    const fragment = document.createDocumentFragment();
+    const styles = new Map<HTMLElement, CSSStyleDeclaration>();
+    const { clientWidth, clientHeight } = document.documentElement;
+    let active = false;
+
+    for (const { glyphs, stride, windowSize } of targets) {
+      const start = resolved * stride;
+      if (start >= glyphs.length) continue;
+      active = true;
+      for (const glyph of glyphs.slice(start, start + windowSize)) {
+        const parent = glyph.node.parentElement;
+        if (!parent?.isConnected || glyph.node.data !== glyph.text) continue;
+        const range = document.createRange();
+        range.setStart(glyph.node, glyph.start);
+        range.setEnd(glyph.node, glyph.end);
+        const rect = range.getBoundingClientRect();
+        if (!rect.width || !rect.height || rect.right <= 0 || rect.left >= clientWidth || rect.bottom <= 0 || rect.top >= clientHeight) continue;
+
+        let style = styles.get(parent);
+        if (!style) {
+          style = getComputedStyle(parent);
+          styles.set(parent, style);
+        }
+        if (style.visibility !== "visible" || style.opacity === "0") continue;
+
+        const letter = document.createElement("span");
+        letter.textContent = randomScrambleCharacter(locale);
+        Object.assign(letter.style, {
+          left: `${rect.left}px`,
+          top: `${rect.top}px`,
+          width: `${rect.width}px`,
+          height: `${rect.height}px`,
+          lineHeight: `${rect.height}px`,
+          color: style.color,
+          fontFamily: style.fontFamily,
+          fontSize: style.fontSize,
+          fontStyle: style.fontStyle,
+          fontWeight: style.fontWeight,
+        });
+        if (highlight) {
+          highlight.add(range);
+        } else {
+          // On older browsers, cover the same measured glyph box with its surface color.
+          let background = backgrounds.get(parent);
+          if (!background) {
+            background = textBackground(parent);
+            backgrounds.set(parent, background);
+          }
+          letter.style.backgroundColor = background;
+        }
+        fragment.append(letter);
+      }
+    }
+
+    overlay.replaceChildren(fragment);
+    if (highlight) highlights?.set(highlightName, highlight);
+    return active;
+  }
+
+  render(0);
+  const stop = runScramble((resolved) => {
+    if (location.pathname === pathname && render(resolved)) return true;
+    cleanup();
+    return false;
+  });
+
+  function cleanup() {
+    stop();
+    reduced.removeEventListener("change", cleanup);
+    highlights?.delete(highlightName);
+    overlay.remove();
+  }
+
+  reduced.addEventListener("change", cleanup);
+  return cleanup;
+}

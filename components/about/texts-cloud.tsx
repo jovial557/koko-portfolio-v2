@@ -549,7 +549,7 @@ export default function TextsCloud(props: Partial<TextsCloudProps> = {}) {
             >
                 {words.map((word, index) => (
                     <li key={index} style={TAG_STYLE}>
-                        <span style={WORD_STYLE}>{word}</span>
+                        <span data-locale-text style={WORD_STYLE}>{word}</span>
                     </li>
                 ))}
             </ul>

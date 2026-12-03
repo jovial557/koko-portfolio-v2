@@ -1,42 +1,51 @@
-import { portfolioSections, projectRegistry, resumeUrl, type ProjectId } from "@/lib/carrot/project-links";
+import { useTranslations } from "next-intl";
+import { portfolioSections, projectRegistry, projectMessageKey, resumeUrl, type ProjectId } from "@/lib/carrot/project-links";
 import type { ToolEntry } from "@/lib/carrot/tool-contract";
 import styles from "./carrot.module.css";
 
 type Action = { label: string } & ({ href: string } | { elementId: string } | { project: ProjectId });
 
-function describe(entry: ToolEntry): { command: string; status: string; action?: Action } {
-  if ("rejected" in entry) return { command: entry.rejected, status: "Arguments rejected." };
+function describe(
+  entry: ToolEntry,
+  t: ReturnType<typeof useTranslations<"carrot.tools">>,
+  projects: ReturnType<typeof useTranslations<"home.projects">>,
+): { command: string; status: string; action?: Action } {
+  if ("rejected" in entry) return { command: entry.rejected, status: t("rejected") };
 
   const { result } = entry;
   if ("project" in result) {
-    const { title, description, href } = projectRegistry[result.project];
+    const { href } = projectRegistry[result.project];
+    const key = projectMessageKey(result.project);
+    const title = projects(`${key}.title`);
+    const description = projects(`${key}.description`);
     const command = `${result.name}("${result.project}")`;
     if (result.name === "recommendProject") {
-      return { command, status: `${title} · ${description}`, action: { label: `Guide me to ${title}`, project: result.project } };
+      return { command, status: t("recommendation", { title, description }), action: { label: t("guide", { title }), project: result.project } };
     }
     if (result.name === "highlightProject") {
-      return { command, status: `${title} found.`, action: { label: `Guide me to ${title}`, project: result.project } };
+      return { command, status: t("found", { title }), action: { label: t("guide", { title }), project: result.project } };
     }
     return href
-      ? { command, status: `${title} found.`, action: { label: `Open ${title}`, href } }
-      : { command, status: "No approved project link." };
+      ? { command, status: t("found", { title }), action: { label: t("open", { title }), href } }
+      : { command, status: t("noLink") };
   }
   if (result.name === "scrollToSection") {
-    const { title, elementId } = portfolioSections[result.section];
+    const { elementId } = portfolioSections[result.section];
+    const title = t(result.section === "introduction" ? "introduction" : "selectedWorks");
     return {
       command: `scrollToSection("${result.section}")`,
-      status: `${title} found.`,
-      action: { label: `Go to ${title}`, elementId },
+      status: t("found", { title }),
+      action: { label: t("goTo", { title }), elementId },
     };
   }
   if (result.name === "openResume") {
     return {
       command: "openResume()",
-      status: "Public résumé found.",
-      action: { label: "Open Kokona’s résumé", href: resumeUrl },
+      status: t("resumeFound"),
+      action: { label: t("openResume"), href: resumeUrl },
     };
   }
-  return { command: "showContact()", status: "No verified public contact details available." };
+  return { command: "showContact()", status: t("noContact") };
 }
 
 export function ToolLog({ entries, reduced, ready, onGuide }: {
@@ -45,22 +54,25 @@ export function ToolLog({ entries, reduced, ready, onGuide }: {
   ready: boolean;
   onGuide: (project: ProjectId) => void;
 }) {
+  const t = useTranslations("carrot.tools");
+  const projects = useTranslations("home.projects");
+
   function reveal(elementId: string) {
     document.getElementById(elementId)?.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "center" });
   }
 
   return (
-    <ul className={styles.toolLog} aria-label="Carrot tool results">
+    <ul className={styles.toolLog} aria-label={t("results")}>
       {entries.map((entry) => {
-        const { command, status, action } = describe(entry);
+        const { command, status, action } = describe(entry, t, projects);
         return (
           <li key={entry.id}>
             <code>{command}</code>
-            <div>{("rejected" in entry || ("result" in entry && entry.result.name === "showContact")) ? "·" : "✓"} {status}</div>
+            <div data-locale-text>{("rejected" in entry || ("result" in entry && entry.result.name === "showContact")) ? "·" : "✓"} {status}</div>
             {ready && action && ("href" in action ? (
-              <a href={action.href} target="_blank" rel="noopener noreferrer">{action.label} ↗</a>
+              <a data-locale-text href={action.href} target="_blank" rel="noopener noreferrer">{action.label} ↗</a>
             ) : (
-              <button type="button" onClick={() => "project" in action ? onGuide(action.project) : reveal(action.elementId)}>{action.label} ↓</button>
+              <button data-locale-text type="button" onClick={() => "project" in action ? onGuide(action.project) : reveal(action.elementId)}>{action.label} ↓</button>
             ))}
           </li>
         );

@@ -9,7 +9,8 @@
     "resume": "Resume",
     "theme": "Toggle light or dark theme",
     "newYork": "New York",
-    "tokyo": "Tokyo"
+    "tokyo": "Tokyo",
+    "language": "Language"
   },
   "home": {
     "title": "Nice to meet you!",
@@ -26,10 +27,131 @@
     "selectedWorks": "Selected Works",
     "viewProject": "View project",
     "projects": {
-      "upcoming": { "title": "Coming soon...", "category": "UX/UI" },
-      "muji": { "title": "MUJI Responsive Website", "category": "Art Direction" },
-      "redline": { "title": "Redline", "category": "AI Generated Short Film" },
-      "nypl": { "title": "New York Public Library Brand Refresh", "category": "Dynamic Branding" }
+      "upcoming": {
+        "title": "Coming soon...",
+        "category": "UX/UI",
+        "description": "An upcoming UX/UI project. Details are not public yet."
+      },
+      "muji": {
+        "title": "MUJI Responsive Website",
+        "category": "Art Direction",
+        "description": "A responsive e-commerce and art direction project exploring more personal online gifting.",
+        "linkLabel": "MUJI case study"
+      },
+      "redline": {
+        "title": "Redline",
+        "category": "AI Generated Short Film",
+        "description": "An AI-generated short film imagining a futuristic Formula 1 world."
+      },
+      "nypl": {
+        "title": "New York Public Library Brand Refresh",
+        "category": "Dynamic Branding",
+        "description": "A dynamic visual identity concept for the New York Public Library.",
+        "linkLabel": "NYPL case study"
+      }
+    }
+  },
+  "metadata": {
+    "home": {
+      "title": "Kokona Akatsu",
+      "description": "Meet Kokona Akatsu, a student at FIT working toward product design, and explore her selected work."
+    },
+    "about": {
+      "title": "About | Kokona Akatsu",
+      "description": "Explore Kokona Akatsu’s film diary and creative toolbox."
+    }
+  },
+  "about": {
+    "drag": "Drag to move",
+    "toolbox": "My toolbox:",
+    "diary": {
+      "filmPhoto": "Film photo",
+      "untitled": "untitled",
+      "scroll": "Scroll to explore photographs",
+      "gallery": "Draggable chronological photo gallery",
+      "dragPhotos": "Drag photos horizontally",
+      "timeline": "Continuous draggable photo timeline",
+      "captions": {
+        "firstHackathon": "My First AI Hackathon",
+        "figmake": "Fig-Make @FIT!",
+        "secondHackathon": "AI Hackathon Pt. 2",
+        "reviewNight": "Portfolio Review Night Volunteer",
+        "campusLeader": "Figma Campus Leader debut!"
+      }
+    },
+    "skills": {
+      "product": "Product Design",
+      "artDirection": "Art Direction",
+      "creativeTechnology": "Creative Technology",
+      "research": "UX Research",
+      "interaction": "Interaction Design"
+    }
+  },
+  "carrot": {
+    "launch": "Chat with Carrot",
+    "hoverInvite": "Chat with Carrot 🥕",
+    "invite": "psst... click me to chat!",
+    "thinking": "Carrot is thinking",
+    "thinkingPhrases": {
+      "council": "Consulting the carrot council…",
+      "harvesting": "Harvesting thoughts…",
+      "nibbling": "Nibbling on your question…",
+      "overclocking": "Overclocking a carrot…"
+    },
+    "questions": {
+      "recent": "What has Kokona been working on lately?",
+      "approach": "How does Kokona approach a new challenge?",
+      "guide": "Guide me to one of her projects."
+    },
+    "projects": {
+      "intro": "Which project would you like to see?",
+      "hint": "Just type A, B, or C!",
+      "label": "Projects Carrot can guide you to",
+      "confirm": "{project} it is. Hop this way!",
+      "cancel": "We can stay right here.",
+      "invalid": "That’s outside this menu. Pick A, B, or C, or click a project above.",
+      "clarify": "What did you mean by that?",
+      "missing": "Carrot couldn’t find that project row."
+    },
+    "labels": {
+      "close": "Close chat",
+      "minimize": "Minimize chat",
+      "restore": "Restore compact window",
+      "expand": "Expand chat window",
+      "reset": "Reset chat",
+      "conversation": "Conversation",
+      "initialized": "Carrot initialized successfully.",
+      "suggestions": "Suggested questions",
+      "assistant": "Carrot",
+      "visitor": "You",
+      "cancelVoice": "Cancel voice loading",
+      "stopVoice": "Stop reading message",
+      "retryVoice": "Retry Carrot voice",
+      "listen": "Read message aloud",
+      "ask": "Ask about Koko",
+      "placeholder": "Ask me anything about Kokona...",
+      "send": "Send message"
+    },
+    "errors": {
+      "unavailable": "Carrot is having trouble replying right now. Please try again.",
+      "rateLimit": "Carrot needs a short break. Please try again in a minute.",
+      "timeout": "Carrot took too long to reply. Please try again.",
+      "invalid": "Carrot couldn’t read that message. Try a shorter question."
+    },
+    "tools": {
+      "results": "Carrot tool results",
+      "rejected": "Arguments rejected.",
+      "guide": "Guide me to {title}",
+      "found": "{title} found.",
+      "open": "Open {title}",
+      "noLink": "No approved project link.",
+      "goTo": "Go to {title}",
+      "resumeFound": "Public résumé found.",
+      "openResume": "Open Kokona’s résumé",
+      "noContact": "No verified public contact details available.",
+      "introduction": "Introduction",
+      "selectedWorks": "Selected Works",
+      "recommendation": "{title} · {description}"
     }
   }
 }

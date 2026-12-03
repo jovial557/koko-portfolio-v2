@@ -7,16 +7,22 @@ const transport = new DefaultChatTransport({
   prepareSendMessagesRequest: ({ body }) => ({ body: { messages: body?.messages } }),
 });
 
-class ReplyError extends Error {}
+type ReplyErrorCode = keyof typeof chatErrors;
 
-export function replyErrorMessage(error: unknown): string {
-  if (error instanceof ReplyError) return error.message;
-  if (APICallError.isInstance(error)) {
-    if (error.statusCode === 429 || error.statusCode === 402) return chatErrors.rateLimit;
-    if (error.statusCode === 408 || error.statusCode === 504) return chatErrors.timeout;
-    if (error.statusCode === 400 || error.statusCode === 413 || error.statusCode === 415) return chatErrors.invalid;
+class ReplyError extends Error {
+  constructor(readonly code: ReplyErrorCode) {
+    super(chatErrors[code]);
   }
-  return chatErrors.unavailable;
+}
+
+export function replyErrorMessage(error: unknown): ReplyErrorCode {
+  if (error instanceof ReplyError) return error.code;
+  if (APICallError.isInstance(error)) {
+    if (error.statusCode === 429 || error.statusCode === 402) return "rateLimit";
+    if (error.statusCode === 408 || error.statusCode === 504) return "timeout";
+    if (error.statusCode === 400 || error.statusCode === 413 || error.statusCode === 415) return "invalid";
+  }
+  return "unavailable";
 }
 
 export async function streamReply(
@@ -40,7 +46,7 @@ export async function streamReply(
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) throw new ReplyError(chatErrors.unavailable);
+      if (done) throw new ReplyError("unavailable");
       if (value.type === "text-delta") {
         text = (text + value.delta).slice(0, chatLimits.assistantCharacters);
         if (text.trim()) onUpdate(text, [...tools.values()]);
@@ -60,12 +66,12 @@ export async function streamReply(
         }
       } else if (value.type === "error") {
         const message = value.errorText;
-        throw new ReplyError(message === chatErrors.rateLimit || message === chatErrors.timeout ? message : chatErrors.unavailable);
+        throw new ReplyError(message === chatErrors.rateLimit ? "rateLimit" : message === chatErrors.timeout ? "timeout" : "unavailable");
       } else if (value.type === "abort") {
-        throw new ReplyError(chatErrors.timeout);
+        throw new ReplyError("timeout");
       } else if (value.type === "finish") {
         if ((!text.trim() && tools.size === 0) || value.finishReason === "error" || value.finishReason === "content-filter") {
-          throw new ReplyError(chatErrors.unavailable);
+          throw new ReplyError("unavailable");
         }
         return { text, tools: [...tools.values()] };
       }

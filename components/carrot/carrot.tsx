@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { motion, useMotionValue, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import { useCarrotMotion } from "./use-carrot-motion";
 import styles from "./carrot.module.css";
 
 export function Carrot() {
+  const t = useTranslations("carrot");
   const [open, setOpen] = useState(false);
   const [invite, setInvite] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -22,7 +24,7 @@ export function Carrot() {
   const movement = useCarrotMotion(open, bunny, x, reduced, guide.guide?.phase);
 
   useEffect(() => {
-    if (!movement.entered || open || inviteShown.current || movement.reduced) return;
+    if (!movement.landed || open || inviteShown.current) return;
     let hide = 0;
     const show = window.setTimeout(() => {
       inviteShown.current = true;
@@ -33,7 +35,7 @@ export function Carrot() {
       window.clearTimeout(show);
       window.clearTimeout(hide);
     };
-  }, [movement.entered, movement.reduced, open]);
+  }, [movement.landed, open]);
 
   if (!movement.entered) return null;
 
@@ -43,25 +45,32 @@ export function Carrot() {
         ref={bunny}
         type="button"
         className={styles.bunny}
+        data-entering={!movement.landed || undefined}
         data-state={movement.mode}
         data-guide={guide.guide?.phase}
         data-guide-project={guide.guide?.project}
-        aria-label="Chat with Carrot"
+        aria-label={t("launch")}
         aria-haspopup="dialog"
         aria-expanded={open}
+        disabled={!movement.landed}
         style={{ x, y: guide.y }}
+        onAnimationEnd={(event) => {
+          if (event.target === event.currentTarget) movement.finishEntrance();
+        }}
         onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
         onPointerLeave={() => setHovered(false)}
         onClick={() => {
+          if (open) return;
+          guide.resetGuide();
           setHovered(false);
           setInvite(false);
           movement.stopHop();
           setOpen(true);
         }}
       >
-        {(invite || hovered) && !open && guide.guide?.phase !== "travel" && (
-          <span aria-hidden="true" className={styles.invite} data-right={movement.nearRight}>
-            {hovered ? "Chat with Carrot 🥕" : "Psst... I can talk! 🐰"}
+        {movement.landed && (invite || hovered) && !open && guide.guide?.phase !== "travel" && (
+          <span data-locale-text aria-hidden="true" className={styles.invite} data-right={movement.nearRight}>
+            {hovered ? t("hoverInvite") : t("invite")}
           </span>
         )}
         <Image
@@ -90,9 +99,9 @@ export function Carrot() {
           return true;
         }}
         onResetGuide={guide.resetGuide}
-        onHide={() => {
+        onHide={(restoreFocus = true) => {
           setOpen(false);
-          requestAnimationFrame(() => bunny.current?.focus({ preventScroll: true }));
+          if (restoreFocus) requestAnimationFrame(() => bunny.current?.focus({ preventScroll: true }));
         }}
       />
     </>,

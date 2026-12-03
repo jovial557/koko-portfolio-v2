@@ -53,11 +53,12 @@ Japanese localization, full migration of project pages, and nonessential feature
 - Around 0:36–0:48 the browser narrows from two columns to one. The narrow header uses a menu control, and the MUJI and NYPL images appear inline below their project rows. Carrot remains near the bottom edge at both widths.
 - Treat the video as a visual baseline. Verify the exact responsive thresholds, typography, preview triggers, and loader timing against Framer. Use the existing homepage media and defer the loader until the final priorities are met.
 
-## Public routing and deferred localization
+## Bilingual preview
 
-- Render the English homepage directly at `/` and serve `lang="en"`. Use temporary redirects from `/en` and `/ja` to the matching unprefixed paths. Known prefixed Play, About, MUJI, and NYPL paths lead to their verified Framer pages until local routes are available. Keep query parameters on redirects.
-- Preserve both message catalogs and the next-intl configuration for future localization. The Japanese catalog is a draft for owner review. Restore locale metadata, navigation, and route equivalents when Japanese returns.
-- Validate Japanese typography, line breaks, controls, and Carrot’s Japanese voice and replies in the deferred localization phase.
+- The local homepage and About page share the localized App Router layout. Their English URLs are `/` and `/about`, and their Japanese URLs are `/ja` and `/ja/about`. Legacy English-prefixed URLs redirect to the unprefixed versions.
+- Edit copy in `messages/en.json` and `messages/ja.json`. The Japanese homepage introduction uses the owner-supplied text. Review the surrounding Japanese UI, metadata, and gallery copy before release.
+- The Play page and full case studies still need a local port that carries over their Framer layouts, assets, and interactions. Preserve the approved Framer destinations for Play, MUJI, and NYPL in the meantime. Redline remains preview-only in Selected Works.
+- The Carrot interface and project actions use the active site language. Generated conversation and the personalized voice retain their existing English setup.
 
 ## Carrot integration
 

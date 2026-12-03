@@ -4,15 +4,21 @@ import createNextIntlPlugin from "next-intl/plugin";
 const nextConfig: NextConfig = {
   // Keep the development badge from covering Carrot’s starting position.
   devIndicators: false,
+  async rewrites() {
+    return [
+      { source: "/", destination: "/en" },
+      { source: "/about", destination: "/en/about" },
+    ];
+  },
   async redirects() {
     return [
       {
-        source: "/:locale(en|ja)/:page(play|about|muji|nypl)",
+        source: "/:locale(en|ja)/:page(play|muji|nypl)",
         destination: "https://konatsukoko.com/:page",
         permanent: false,
       },
-      { source: "/:locale(en|ja)", destination: "/", permanent: false },
-      { source: "/:locale(en|ja)/:path+", destination: "/:path+", permanent: false },
+      { source: "/en", destination: "/", permanent: false },
+      { source: "/en/:path+", destination: "/:path+", permanent: false },
     ];
   },
   experimental: {

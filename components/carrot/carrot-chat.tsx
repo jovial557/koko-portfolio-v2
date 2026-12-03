@@ -1,31 +1,64 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { chatLimits, type ConversationMessage } from "@/lib/carrot/chat-contract";
-import { approvedProjectLinks, isApprovedProjectPath, projectRegistry, type ProjectId } from "@/lib/carrot/project-links";
+import { approvedProjectLinks, isApprovedProjectPath, projectMessageKey, type ProjectId } from "@/lib/carrot/project-links";
 import { prepareProjectGuide, type ToolEntry } from "@/lib/carrot/tool-contract";
 import {
-  isInvalidProjectSelection, projectMenu, projectMenuContext, projectMenuHint,
-  projectMenuQuestion, projectMenuSuggestion, readProjectSelection,
+  isInvalidProjectSelection, projectMenu, projectMenuContext,
+  projectMenuSuggestion, readProjectSelection,
 } from "./project-menu";
 import { ToolLog } from "./tool-log";
 import { replyErrorMessage, streamReply } from "./stream-reply";
 import { useCarrotVoice } from "./use-carrot-voice";
 import { displayWords, type TextRange } from "./voice-timing";
+import { sprites, spritePath } from "./sprites";
 import styles from "./carrot.module.css";
 
-const suggestions = [
-  "What has Kokona been working on lately?",
-  "How does Kokona approach a new challenge?",
-  projectMenuSuggestion,
-];
 const projectPaths = new RegExp(
   `(?<!\\S)(${Object.keys(approvedProjectLinks).join("|")})(?=[\\s.,!?]|$)`,
   "g",
 );
 const motionEase = [0.22, 1, 0.36, 1] as const;
 type ChatMessage = ConversationMessage & { id: number; tools?: ToolEntry[]; projectMenu?: true };
+const thinkingPhrases = ["council", "harvesting", "nibbling", "overclocking"] as const;
+const resizeEdges = ["n", "s", "e", "w", "ne", "nw", "se", "sw"] as const;
+type WindowBox = { x: number; y: number; width: number; height: number };
+type WindowGesture = {
+  id: number;
+  startX: number;
+  startY: number;
+  box: WindowBox;
+  edge: (typeof resizeEdges)[number] | "move";
+};
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+function Thinking({ reduced }: { reduced: boolean }) {
+  const t = useTranslations("carrot");
+  const [frame, setFrame] = useState(0);
+  const [phrase, setPhrase] = useState(0);
+
+  useEffect(() => {
+    if (reduced) return;
+    const animation = window.setInterval(() => setFrame((index) => (index + 1) % sprites.laptop.length), 260);
+    const rotation = window.setInterval(() => setPhrase((index) => (index + 1) % thinkingPhrases.length), 3000);
+    return () => {
+      window.clearInterval(animation);
+      window.clearInterval(rotation);
+    };
+  }, [reduced]);
+
+  return (
+    <div className={styles.thinking} role="status" aria-label={t("thinking")}>
+      <Image src={spritePath(sprites.laptop[frame])} width={24} height={24} alt="" unoptimized />
+      <span aria-hidden="true" data-locale-text>✳ {t(`thinkingPhrases.${thinkingPhrases[phrase]}`)}</span>
+    </div>
+  );
+}
+
 type PendingReply = { id: number; controller: AbortController };
 
 function recentContext(completed: ConversationMessage[], question: string): ConversationMessage[] {
@@ -41,7 +74,9 @@ function recentContext(completed: ConversationMessage[], question: string): Conv
   return recent;
 }
 
-function Reply({ text, highlight }: { text: string; highlight: TextRange | null }) {
+function Reply({ text, highlight, localized }: { text: string; highlight: TextRange | null; localized?: true }) {
+  const projects = useTranslations("home.projects");
+
   function renderWords(value: string, offset: number) {
     let cursor = 0;
     return displayWords(value).flatMap(({ segment, index }) => {
@@ -56,25 +91,40 @@ function Reply({ text, highlight }: { text: string; highlight: TextRange | null 
     }).concat(value.slice(cursor));
   }
 
+  const parts = [];
   let cursor = 0;
-  return text.split(projectPaths).flatMap((part, index) => {
+  for (const part of text.split(projectPaths)) {
     const start = cursor;
     cursor += part.length;
-    if (!isApprovedProjectPath(part)) return renderWords(part, start);
-    const { href, label } = approvedProjectLinks[part];
-    return <a key={`project-${index}`} href={href}>{label}</a>;
-  });
+    if (isApprovedProjectPath(part)) {
+      const { href } = approvedProjectLinks[part];
+      const project = part === "/muji" ? "muji" : "nypl";
+      parts.push(<a key={`project-${start}`} href={href}>{projects(`${project}.linkLabel`)}</a>);
+    } else {
+      parts.push(...renderWords(part, start));
+    }
+  }
+  return localized ? <span data-locale-text>{parts}</span> : parts;
 }
 
 export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuide }: {
   open: boolean;
   anchor: RefObject<HTMLButtonElement | null>;
   reduced: boolean;
-  onHide: () => void;
+  onHide: (restoreFocus?: boolean) => void;
   onGuide: (project: ProjectId) => boolean;
   onResetGuide: () => void;
 }) {
+  const t = useTranslations("carrot");
+  const projects = useTranslations("home.projects");
+  const suggestions = [t("questions.recent"), t("questions.approach"), t("questions.guide")];
   const viewport = useRef<HTMLDivElement>(null);
+  const terminal = useRef<HTMLElement>(null);
+  const appliedBox = useRef<WindowBox | null>(null);
+  const windowBox = useRef<WindowBox | null>(null);
+  const bounds = useRef({ left: 0, top: 0, right: 0, bottom: 0 });
+  const gesture = useRef<WindowGesture | null>(null);
+  const positionWindow = useRef<(() => void) | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const promptInput = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -108,17 +158,22 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
       const top = Math.max(safe.top, visualTop) + 12;
       const bottom = Math.min(safe.bottom, visualTop + (visible?.height ?? window.innerHeight)) - 12;
       const mobile = document.documentElement.clientWidth < 600;
-      const width = Math.max(1, mobile ? right - left : Math.min(expanded ? 680 : 520, right - left));
-      const height = Math.max(1, Math.min(
+      bounds.current = { left, top, right: Math.max(left + 1, right), bottom: Math.max(top + 1, bottom) };
+      const custom = windowBox.current;
+      const defaultWidth = Math.max(1, mobile ? right - left : Math.min(expanded ? 680 : 520, right - left));
+      const defaultHeight = Math.max(1, Math.min(
         expanded ? 520 : 340,
         (visible?.height ?? window.innerHeight) * (mobile ? 0.45 : 0.55),
         bottom - top,
       ));
+      const width = clamp(custom?.width ?? defaultWidth, 1, bounds.current.right - left);
+      const height = clamp(custom?.height ?? defaultHeight, 1, bounds.current.bottom - top);
       const bunnyRect = bunny.getBoundingClientRect();
       const center = (bunnyRect.left + bunnyRect.right) / 2;
-      const x = Math.max(left, Math.min(center - width / 2, right - width));
-      const y = Math.max(top, Math.min(bunnyRect.top - 8, bottom) - height);
+      const x = clamp(custom?.x ?? center - width / 2, left, bounds.current.right - width);
+      const y = clamp(custom?.y ?? Math.min(bunnyRect.top - 8, bottom) - height, top, bounds.current.bottom - height);
 
+      appliedBox.current = { x, y, width, height };
       layer.style.setProperty("--terminal-x", `${x - safe.left}px`);
       layer.style.setProperty("--terminal-y", `${y - safe.top}px`);
       layer.style.setProperty("--terminal-width", `${width}px`);
@@ -126,6 +181,7 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
       layer.style.setProperty("--terminal-origin", `${Math.max(12, Math.min(center - x, width - 12))}px 100%`);
     }
 
+    positionWindow.current = position;
     position();
     const frame = requestAnimationFrame(position);
     const observer = new ResizeObserver(position);
@@ -134,6 +190,8 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
     visible?.addEventListener("resize", position);
     visible?.addEventListener("scroll", position);
     return () => {
+      positionWindow.current = null;
+      gesture.current = null;
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", position);
@@ -171,9 +229,83 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
     setStatus("idle");
   }
 
-  function close() {
+  function close(restoreFocus = true) {
     cancelPending();
-    onHide();
+    onHide(restoreFocus);
+  }
+
+  const dismiss = useEffectEvent((restoreFocus: boolean) => close(restoreFocus));
+  useEffect(() => {
+    if (!open) return;
+    const bunny = anchor.current;
+    const toggle = () => dismiss(true);
+    bunny?.addEventListener("click", toggle);
+    function outside(event: globalThis.PointerEvent) {
+      const path = event.composedPath();
+      if (terminal.current && path.includes(terminal.current)) return;
+      if (anchor.current && path.includes(anchor.current)) return;
+      dismiss(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
+        dismiss(true);
+      }
+    }
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape);
+    return () => {
+      bunny?.removeEventListener("click", toggle);
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [anchor, open]);
+
+  function startGesture(event: PointerEvent<HTMLElement>, edge: WindowGesture["edge"]) {
+    if (event.button !== 0 || (gesture.current && gesture.current.id !== event.pointerId)) return;
+    if (edge === "move" && event.target instanceof Element && event.target.closest("button")) return;
+    const box = appliedBox.current;
+    const panel = terminal.current;
+    if (!box || !panel) return;
+    event.preventDefault();
+    panel.setPointerCapture(event.pointerId);
+    gesture.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      box,
+      edge,
+    };
+  }
+
+  function moveGesture(event: PointerEvent<HTMLElement>) {
+    const active = gesture.current;
+    if (!active || event.pointerId !== active.id) return;
+    const { box, edge, startX, startY } = active;
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+    const limit = bounds.current;
+    const width = Math.min(box.width, limit.right - limit.left);
+    const height = Math.min(box.height, limit.bottom - limit.top);
+    const x = clamp(box.x, limit.left, limit.right - width);
+    const y = clamp(box.y, limit.top, limit.bottom - height);
+
+    if (edge === "move") {
+      windowBox.current = { x: x + dx, y: y + dy, width, height };
+    } else {
+      const minWidth = Math.min(320, width);
+      const minHeight = Math.min(220, height);
+      const left = edge.includes("w") ? clamp(x + dx, limit.left, x + width - minWidth) : x;
+      const top = edge.includes("n") ? clamp(y + dy, limit.top, y + height - minHeight) : y;
+      const right = edge.includes("e") ? clamp(x + width + dx, x + minWidth, limit.right) : x + width;
+      const bottom = edge.includes("s") ? clamp(y + height + dy, y + minHeight, limit.bottom) : y + height;
+      windowBox.current = { x: left, y: top, width: right - left, height: bottom - top };
+    }
+    positionWindow.current?.();
+  }
+
+  function endGesture(event: PointerEvent<HTMLElement>) {
+    if (event.pointerId === gesture.current?.id) gesture.current = null;
   }
 
   function reset() {
@@ -202,7 +334,7 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
 
   function startGuide(project: ProjectId) {
     if (onGuide(project)) voice.stop();
-    else setError("Carrot couldn’t find that project row.");
+    else setError(t("projects.missing"));
   }
 
   async function send(value: string) {
@@ -212,24 +344,28 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
     const user: ChatMessage = { id: nextId.current++, role: "user", content: question };
     setDraft("");
     setError(null);
+    voice.stop();
 
-    if (question.toLowerCase().replace(/[.!?]+$/, "") === projectMenuSuggestion.toLowerCase().slice(0, -1)) {
+    const guideQuestion = (value: string) => value.toLowerCase().replace(/[.!?。！？]+$/, "");
+    if ([projectMenuSuggestion, t("questions.guide")].some((value) => guideQuestion(value) === guideQuestion(question))) {
       const id = nextId.current++;
       setActiveMenu(id);
-      addLocalReply(user, { id, role: "assistant", content: projectMenuQuestion, projectMenu: true }, projectMenuContext);
+      addLocalReply(user, { id, role: "assistant", content: t("projects.intro"), projectMenu: true }, projectMenuContext);
       promptInput.current?.focus({ preventScroll: true });
       return;
     }
 
     if (activeMenu !== null && messages.some(({ id }) => id === activeMenu)) {
-      const choice = readProjectSelection(question);
+      const choice = readProjectSelection(question) ?? projectMenu.find(({ project }) =>
+        guideQuestion(question) === guideQuestion(projects(`${project}.title`)),
+      );
       if (choice) {
         const offer = prepareProjectGuide(choice.project);
-        const project = projectRegistry[offer.project].title;
+        const project = projects(`${projectMessageKey(offer.project)}.title`);
         setActiveMenu(null);
         voice.stop();
         addLocalReply(user, {
-          id: nextId.current++, role: "assistant", content: `${project} it is. Hop this way!`,
+          id: nextId.current++, role: "assistant", content: t("projects.confirm", { project }),
         }, `The visitor chose ${project} from the project menu and confirmed guidance to its Selected Works row.`);
         setStatus("guiding");
         guideTimer.current = window.setTimeout(() => {
@@ -240,20 +376,20 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
         return;
       }
 
-      if (/^(?:cancel|never mind|nevermind)[.!]*$/i.test(question)) {
+      if (/^(?:cancel|never mind|nevermind|キャンセル|やめる)[.!。！]*$/i.test(question)) {
         setActiveMenu(null);
-        addLocalReply(user, { id: nextId.current++, role: "assistant", content: "We can stay right here." });
+        addLocalReply(user, { id: nextId.current++, role: "assistant", content: t("projects.cancel") });
         return;
       }
 
       if (isInvalidProjectSelection(question)) {
         addLocalReply(user, {
-          id: nextId.current++, role: "assistant", content: "That’s outside this menu. Pick A, B, or C, or click a project above.",
+          id: nextId.current++, role: "assistant", content: t("projects.invalid"),
         });
         return;
       }
     } else if (/^(?:[a-z]|\[[a-z]\])[.!?]*$/i.test(question)) {
-      addLocalReply(user, { id: nextId.current++, role: "assistant", content: "What did you mean by that?" });
+      addLocalReply(user, { id: nextId.current++, role: "assistant", content: t("projects.clarify") });
       return;
     }
 
@@ -278,7 +414,7 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
         },
       );
       if (pending.current !== request) return;
-      if (reply.error) setError(reply.error);
+      if (reply.error) setError(t(`errors.${reply.error}`));
       const context = reply.text.trim() || reply.tools.map((entry) => {
         if ("rejected" in entry) return `${entry.rejected} arguments were rejected.`;
         const { result } = entry;
@@ -289,8 +425,9 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
       remember(question, context);
     } catch (cause) {
       if (pending.current !== request) return;
-      setMessages((current) => current.filter((message) => message.id !== request.id));
-      setError(replyErrorMessage(cause));
+      setMessages((current) => current.filter(({ id }) => id !== request.id && id !== user.id));
+      setDraft((current) => current || question);
+      setError(t(`errors.${replyErrorMessage(cause)}`));
     } finally {
       if (pending.current === request) {
         pending.current = null;
@@ -312,34 +449,36 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.97 }}
             transition={{ duration: reduced ? 0 : 0.25, ease: motionEase }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.stopPropagation();
-                close();
-              }
-            }}
+            ref={terminal}
+            onPointerMove={moveGesture}
+            onPointerUp={endGesture}
+            onPointerCancel={endGesture}
+            onLostPointerCapture={endGesture}
           >
-            <header className={styles.titleBar}>
+            <header className={styles.titleBar} onPointerDown={(event) => startGesture(event, "move")}>
               <div className={styles.trafficLights}>
-                <button ref={closeButton} type="button" data-color="red" aria-label="Close chat" onClick={close}>×</button>
-                <button type="button" data-color="yellow" aria-label="Minimize chat" onClick={onHide}>−</button>
+                <button ref={closeButton} type="button" data-color="red" aria-label={t("labels.close")} onClick={() => close()}>×</button>
+                <button type="button" data-color="yellow" aria-label={t("labels.minimize")} onClick={() => onHide()}>−</button>
                 <button
                   type="button"
                   data-color="green"
-                  aria-label={expanded ? "Restore compact window" : "Expand chat window"}
+                  aria-label={expanded ? t("labels.restore") : t("labels.expand")}
                   aria-pressed={expanded}
-                  onClick={() => setExpanded((current) => !current)}
+                  onClick={() => {
+                    windowBox.current = null;
+                    setExpanded((current) => !current);
+                  }}
                 >{expanded ? "−" : "+"}</button>
               </div>
               <h2>CarrotLLM</h2>
-              <button type="button" className={styles.reset} aria-label="Reset chat" onClick={reset}>↺</button>
+              <button type="button" className={styles.reset} aria-label={t("labels.reset")} onClick={reset}>↺</button>
             </header>
 
-            <div className={styles.conversation} ref={scroll} role="log" aria-label="Conversation">
+            <div className={styles.conversation} ref={scroll} role="log" aria-label={t("labels.conversation")}>
               {messages.length === 0 ? (
                 <>
-                  <p className={styles.initialized}>Carrot initialized successfully.</p>
-                  <div className={styles.suggestions} aria-label="Suggested questions">
+                  <p data-locale-text className={styles.initialized}>{t("labels.initialized")}</p>
+                  <div className={styles.suggestions} aria-label={t("labels.suggestions")}>
                     {suggestions.map((question) => (
                       <button type="button" key={question} onClick={() => void send(question)}>
                         <span aria-hidden="true">❯</span> {question}
@@ -350,21 +489,23 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
               ) : (
                 messages.map(({ id, role, content, tools, projectMenu: hasProjectMenu }) => (
                   <div key={id} className={styles.message} data-role={role}>
-                    <span className={styles.messagePrefix} aria-label={role === "assistant" ? "Carrot" : "You"}>
+                    <span className={styles.messagePrefix} aria-label={role === "assistant" ? t("labels.assistant") : t("labels.visitor")}>
                       {role === "assistant" ? "carrot ~" : "❯"}
                     </span>
                     <div className={styles.messageText}>
                       {!!tools?.length && <ToolLog entries={tools} reduced={reduced} ready={id !== streamingId} onGuide={startGuide} />}
-                      {role === "assistant" ? <Reply text={content} highlight={voice.highlight?.id === id ? voice.highlight : null} /> : content}
+                      {role === "assistant" ? (
+                        <Reply text={content} highlight={voice.highlight?.id === id ? voice.highlight : null} localized={hasProjectMenu} />
+                      ) : content}
                       {role === "assistant" && content.trim() && id !== streamingId && (
                         <button
                           className={styles.listen}
                           type="button"
                           onClick={() => void voice.toggle(id, content)}
                           aria-label={voice.speaking === id
-                            ? voice.loading ? "Cancel voice loading" : "Stop reading message"
-                            : voice.failed === id ? "Retry Carrot voice" : "Read message aloud"}
-                          title={voice.failed === id ? "Retry Carrot voice" : undefined}
+                            ? voice.loading ? t("labels.cancelVoice") : t("labels.stopVoice")
+                            : voice.failed === id ? t("labels.retryVoice") : t("labels.listen")}
+                          title={voice.failed === id ? t("labels.retryVoice") : undefined}
                         >
                           {voice.speaking === id
                             ? voice.loading ? <span className={styles.spinner} aria-hidden="true" /> : "■"
@@ -373,29 +514,24 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
                       )}
                       {hasProjectMenu && (
                         <div className={styles.projectMenu}>
-                          <ul aria-label="Projects Carrot can guide you to">
+                          <ul aria-label={t("projects.label")}>
                             {projectMenu.map(({ letter, project }) => (
                               <li key={project}>
-                                <button type="button" disabled={activeMenu !== id || status !== "idle"} onClick={() => void send(letter)}>
-                                  <span>[{letter}]</span> {projectRegistry[project].title}
+                                <button data-locale-text type="button" disabled={activeMenu !== id || status !== "idle"} onClick={() => void send(letter)}>
+                                  <span>[{letter}]</span> {projects(`${project}.title`)}
                                 </button>
                               </li>
                             ))}
                           </ul>
-                          <div>{projectMenuHint}</div>
+                          <div data-locale-text>{t("projects.hint")}</div>
                         </div>
                       )}
                     </div>
                   </div>
                 ))
               )}
-              {thinking && (
-                <div className={styles.thinking} role="status">
-                  <span className={styles.spinner} aria-hidden="true" />
-                  Thinking...
-                </div>
-              )}
-              {error && <p role="alert" className={styles.error}>{error}</p>}
+              {thinking && <Thinking reduced={reduced} />}
+              {error && <p data-locale-text role="alert" className={styles.error}>{error}</p>}
             </div>
 
             <form
@@ -405,14 +541,23 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
               <span aria-hidden="true">❯</span>
               <input
                 ref={promptInput}
-                aria-label="Ask about Koko"
+                aria-label={t("labels.ask")}
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
-                placeholder="Ask me anything about Kokona..."
+                placeholder={t("labels.placeholder")}
                 maxLength={chatLimits.userCharacters}
               />
-              <button type="submit" aria-label="Send message" disabled={!draft.trim() || status !== "idle"}>↵</button>
+              <button type="submit" aria-label={t("labels.send")} disabled={!draft.trim() || status !== "idle"}>↵</button>
             </form>
+            {resizeEdges.map((edge) => (
+              <div
+                key={edge}
+                aria-hidden="true"
+                className={styles.resizeHandle}
+                data-edge={edge}
+                onPointerDown={(event) => startGesture(event, edge)}
+              />
+            ))}
           </motion.section>
         )}
       </AnimatePresence>

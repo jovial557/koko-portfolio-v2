@@ -1,17 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-const tickDuration = 38;
-const ticksPerCharacter = 3;
+import { randomScrambleCharacter, runScramble } from "./text-scramble";
 
 export function ScrambleText({ label, href }: { label: string; href?: string }) {
   const [scrambled, setScrambled] = useState<{ label: string; text: string } | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timer = useRef<(() => void) | null>(null);
 
   function stop() {
-    if (timer.current !== null) clearInterval(timer.current);
+    timer.current?.();
     timer.current = null;
     setScrambled(null);
   }
@@ -22,23 +21,20 @@ export function ScrambleText({ label, href }: { label: string; href?: string }) 
 
     const characters = Array.from(label);
     if (!characters.length) return;
-    let tick = 0;
-
-    timer.current = setInterval(() => {
-      tick += 1;
-      const resolved = Math.floor(tick / ticksPerCharacter);
+    timer.current = runScramble((resolved) => {
       if (resolved >= characters.length) {
         stop();
-        return;
+        return false;
       }
 
       const text = characters.map((character, index) =>
         character === " " || index < resolved
           ? character
-          : alphabet[Math.floor(Math.random() * alphabet.length)]
+          : randomScrambleCharacter()
       ).join("");
       setScrambled({ label, text });
-    }, tickDuration);
+      return true;
+    });
   }
 
   useEffect(() => {
@@ -49,7 +45,7 @@ export function ScrambleText({ label, href }: { label: string; href?: string }) 
     reducedMotion.addEventListener("change", onMotionChange);
     return () => {
       reducedMotion.removeEventListener("change", onMotionChange);
-      if (timer.current !== null) clearInterval(timer.current);
+      timer.current?.();
       timer.current = null;
     };
   }, [label]);
@@ -77,8 +73,9 @@ export function ScrambleText({ label, href }: { label: string; href?: string }) 
     onBlur: stop,
   };
 
+  const Anchor = href?.startsWith("/") ? Link : "a";
   return href ? (
-    <a href={href} style={{ textDecorationLine: "none" }} {...events}>{content}</a>
+    <Anchor data-locale-text href={href} style={{ textDecorationLine: "none" }} {...events}>{content}</Anchor>
   ) : (
     <span aria-disabled="true" tabIndex={0} {...events}>{content}</span>
   );

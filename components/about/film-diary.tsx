@@ -1,5 +1,6 @@
 "use client"
 
+import { useLocale, useTranslations } from "next-intl"
 import * as React from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Image from "next/image"
@@ -31,13 +32,13 @@ type Props = {
     scrollDriven?: boolean
 }
 const imageDirectory = "/images/about/film-diary/"
-const defaults: Photo[] = [
-    { image: imageDirectory + "01-first-ai-hackathon.jpg", caption: "My First AI Hackathon", month: "October", year: "2025" },
-    { image: imageDirectory + "02-figmake.jpg", caption: "Fig-Make @FIT!", month: "January", year: "2026" },
-    { image: imageDirectory + "03-ai-hackathon.jpg", caption: "AI Hackathon Pt. 2", month: "April", year: "2026" },
-    { image: imageDirectory + "04-portfolio-review.jpg", caption: "Portfolio Review Night Volunteer", month: "April", year: "2026" },
-    { image: imageDirectory + "05-figma-campus-leader.png", caption: "Figma Campus Leader debut!", month: "October", year: "2026" },
-]
+const defaultPhotos = [
+    { image: imageDirectory + "01-first-ai-hackathon.jpg", key: "firstHackathon", month: "October", year: "2025" },
+    { image: imageDirectory + "02-figmake.jpg", key: "figmake", month: "January", year: "2026" },
+    { image: imageDirectory + "03-ai-hackathon.jpg", key: "secondHackathon", month: "April", year: "2026" },
+    { image: imageDirectory + "04-portfolio-review.jpg", key: "reviewNight", month: "April", year: "2026" },
+    { image: imageDirectory + "05-figma-campus-leader.png", key: "campusLeader", month: "October", year: "2026" },
+] as const
 const months = [
     "january",
     "february",
@@ -89,6 +90,7 @@ function slot(t: number) {
 // render and no spring restart is needed for every pointermove.
 function FilmCard({
     photo,
+    photoLabel,
     index,
     progress,
     width,
@@ -100,6 +102,7 @@ function FilmCard({
     onChoose,
 }: {
     photo: Photo
+    photoLabel: string
     index: number
     progress: MotionValue<number>
     width: number
@@ -174,7 +177,7 @@ function FilmCard({
                 fill
                 unoptimized
                 loading="eager"
-                alt={photo.caption || "Film photo"}
+                alt={photo.caption || photoLabel}
                 draggable={false}
                 onLoad={(e) => {
                     const el = e.currentTarget
@@ -231,9 +234,11 @@ function TimelineTick({
     )
 }
 export default function FilmDiary(props: Props) {
+    const t = useTranslations("about.diary")
+    const locale = useLocale()
     const {
         style,
-        photos = defaults,
+        photos,
         foreground = "var(--text)",
         showGrain = false,
         showFilmstrip = true,
@@ -246,10 +251,12 @@ export default function FilmDiary(props: Props) {
         const arr = (Array.isArray(photos) ? photos : []).filter(
             (p) => !!src(p.image)
         )
-        return (arr.length ? arr : defaults)
+        return (arr.length ? arr : defaultPhotos.map(({ key, ...photo }): Photo => ({
+            ...photo, caption: t(`captions.${key}`),
+        })))
             .map((p, j) => ({ ...p, _order: j }))
             .sort((a, b) => photoDate(a) - photoDate(b) || a._order - b._order)
-    }, [photos])
+    }, [photos, t])
     const count = data.length
     const progress = useMotionValue(0)
     const [active, setActive] = useState(0)
@@ -463,6 +470,8 @@ export default function FilmDiary(props: Props) {
               month: "long",
           })
         : selected?.month || "June"
+    const japaneseMonth = months.indexOf(month.toLowerCase()) + 1
+    const displayMonth = locale === "ja" && japaneseMonth ? `${japaneseMonth}月` : month
     const year = fullDate
         ? fullDate.slice(0, 4)
         : selected?.year || selected?.date?.slice(0, 4) || "2026"
@@ -475,8 +484,8 @@ export default function FilmDiary(props: Props) {
             onKeyDown={keyboard}
             aria-label={
                 scrollDriven
-                    ? "Scroll to explore photographs"
-                    : "Draggable chronological photo gallery"
+                    ? t("scroll")
+                    : t("gallery")
             }
             style={{
                 width: "100%",
@@ -495,7 +504,7 @@ export default function FilmDiary(props: Props) {
                 onPointerMove={move}
                 onPointerUp={finish}
                 onPointerCancel={finish}
-                aria-label="Drag photos horizontally"
+                aria-label={t("dragPhotos")}
                 style={{
                     height: visualHeight,
                     width: "100%",
@@ -515,6 +524,7 @@ export default function FilmDiary(props: Props) {
                         <FilmCard
                             key={src(photo.image) + "-" + index}
                             photo={photo}
+                            photoLabel={t("filmPhoto")}
                             index={index}
                             progress={progress}
                             width={width}
@@ -541,13 +551,13 @@ export default function FilmDiary(props: Props) {
                     textAlign: "center",
                 }}
             >
-                {selected?.caption || "untitled"}
+                <span data-locale-text>{selected?.caption || t("untitled")}</span>
             </div>
             {showFilmstrip && (
                 <div
                     role="slider"
                     tabIndex={0}
-                    aria-label="Continuous draggable photo timeline"
+                    aria-label={t("timeline")}
                     aria-valuemin={1}
                     aria-valuemax={count}
                     aria-valuenow={active + 1}
@@ -630,8 +640,8 @@ export default function FilmDiary(props: Props) {
                     fontSize: compact ? 16 : 20,
                 }}
             >
-                <div style={{ opacity: 0.7 }}>{month}</div>
-                <div style={{ opacity: 0.43 }}>{year}</div>
+                <div style={{ opacity: 0.7 }} data-locale-text>{displayMonth}</div>
+                <div style={{ opacity: 0.43 }} data-locale-text>{locale === "ja" ? `${year}年` : year}</div>
             </div>
         </div>
     )

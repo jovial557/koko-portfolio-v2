@@ -1,6 +1,10 @@
+import { hasLocale } from "next-intl";
+import { notFound } from "next/navigation";
+import { pageMetadata } from "@/i18n/metadata";
+import { routing } from "@/i18n/routing";
 import type { ReactNode } from "react";
 import Image from "next/image";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { AboutPreviewTrigger, PlayfulAbout } from "@/components/playful-about";
 import { PortfolioCursorList } from "@/components/portfolio-cursor-list";
 import { Carrot } from "@/components/carrot/carrot";
@@ -10,7 +14,7 @@ import crossword from "@/public/images/crossword.png";
 import fingerHeart from "@/public/images/finger-heart.png";
 import hayaoMiyazaki from "@/public/images/hayao-miyazaki.png";
 import pointeShoes from "@/public/images/pointe-shoes.png";
-import { portfolioSections, projectRegistry } from "@/lib/carrot/project-links";
+import { portfolioSections, projectRegistry, projectMessageKey } from "@/lib/carrot/project-links";
 
 const projects = [
   { id: "coming-soon", number: "01", href: projectRegistry["coming-soon"].href, image: null },
@@ -67,35 +71,35 @@ const introStyles = {
 };
 
 export default async function HomePage() {
-  const t = await getTranslations("home");
+  const [locale, t] = await Promise.all([getLocale(), getTranslations("home")]);
   const previews = Object.fromEntries(
     Object.entries(previewSources).map(([id, src]) => [id, { src, alt: t(`previewAlt.${id}`) }]),
   );
 
   return (
-    <main id="main-content" className="homepage" tabIndex={-1}>
+    <main id="main-content" lang={locale} className="homepage" tabIndex={-1}>
       <section className="intro" aria-labelledby={portfolioSections.introduction.elementId}>
-        <h1 id={portfolioSections.introduction.elementId}>{t("title")}</h1>
+        <h1 data-locale-text id={portfolioSections.introduction.elementId}>{t("title")}</h1>
         <PlayfulAbout previews={previews}>
           <div className="intro-columns">
             <div>
-              <p>{t.rich("first", introStyles)}</p>
-              <p>{t.rich("second", introStyles)}</p>
+              <p data-locale-text>{t.rich("first", introStyles)}</p>
+              <p data-locale-text>{t.rich("second", introStyles)}</p>
             </div>
-            <p>{t.rich("third", introStyles)}</p>
+            <p data-locale-text>{t.rich("third", introStyles)}</p>
           </div>
         </PlayfulAbout>
       </section>
 
       <section className="selected-works" aria-labelledby={portfolioSections["selected-works"].elementId}>
-        <h2 id={portfolioSections["selected-works"].elementId} tabIndex={-1}>
-          {t("selectedWorks")} <span>(01-04)</span>
+        <h2 data-locale-text id={portfolioSections["selected-works"].elementId} tabIndex={-1}>
+          {t("selectedWorks")} <span data-scramble-ignore>(01-04)</span>
         </h2>
         <PortfolioCursorList
           projects={projects.map((project) => ({
             ...project,
-            title: t(`projects.${project.id === "coming-soon" ? "upcoming" : project.id}.title`),
-            category: t(`projects.${project.id === "coming-soon" ? "upcoming" : project.id}.category`),
+            title: t(`projects.${projectMessageKey(project.id)}.title`),
+            category: t(`projects.${projectMessageKey(project.id)}.category`),
           }))}
           viewProject={t("viewProject")}
         />
@@ -103,4 +107,10 @@ export default async function HomePage() {
       <Carrot />
     </main>
   );
+}
+
+export async function generateMetadata({ params }: PageProps<"/[locale]">) {
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
+  return pageMetadata(locale, "home");
 }

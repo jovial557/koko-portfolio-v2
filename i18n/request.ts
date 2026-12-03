@@ -1,3 +1,4 @@
+import { locale as routeLocale } from "next/root-params";
 import { hasLocale } from "next-intl";
 import { getRequestConfig } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -9,7 +10,7 @@ const catalogs = {
 };
 
 export default getRequestConfig(async ({ locale }) => {
-  const requested = locale ?? routing.defaultLocale;
+  const requested = locale ?? await routeLocale();
 
   if (!hasLocale(routing.locales, requested)) notFound();
 

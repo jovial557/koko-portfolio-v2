@@ -4,18 +4,19 @@
     "home": "Kokona Akatsu、ホーム",
     "skip": "本文へ移動",
     "menu": "メニュー",
-    "play": "プレイ",
-    "about": "自己紹介",
+    "play": "実験室",
+    "about": "プロフィール",
     "resume": "履歴書",
     "theme": "ライト・ダークテーマを切り替える",
     "newYork": "ニューヨーク",
-    "tokyo": "東京"
+    "tokyo": "東京",
+    "language": "表示言語"
   },
   "home": {
     "title": "はじめまして！",
-    "first": "こんにちは。大人になった今も、<babyMe></babyMe><firstNote>まだまだ試行錯誤中です。¹</firstNote> FITで学びながら、プロダクトデザインの道を目指<crossword>しています。</crossword>子どものころから<worldBuilding>世界をつくること</worldBuilding>が大好きです<catHeart></catHeart>。",
-    "second": "初めて絵を教えてくれたのは、<secondNote>りんごの描き方</secondNote><emphasis>を教えてくれた²</emphasis>DSのゲーム。今は<pointeShoes>トウシューズ</pointeShoes>の代わりに、酷使しているノートPCを使っています。",
-    "third": "民間伝承や<ghibli><miyazaki>宮﨑駿</miyazaki></ghibli>の話をしましょう！ <thirdNote>パトリック・ベイトマンの椅子³</thirdNote>もお忘れなく。最近は左派の過激なネット文化について<fingerHeart>考えたり</fingerHeart>、気兼ねなくNYTのクロスワードの答えを調べたりしています。",
+    "first": "こんにちは。<babyMe></babyMe>大人になっても中身は子ども。<firstNote>人生、まだまだ模索中です。¹</firstNote> 現在はFITに在学中で、プロダクトデザイナーを目指しています。幼い頃から、<worldBuilding>自分だけの世界をつくること</worldBuilding>が大好きです<catHeart></catHeart>。",
+    "second": "私の最初の絵の先生は、<emphasis>リンゴの描き方</emphasis>を教えてくれたニンテンドーDSのゲームでした。<secondNote>²</secondNote> 今では<pointeShoes>トウシューズ</pointeShoes>を脱ぎ、酷使しすぎたノートPCを相棒にしています。",
+    "third": "民間理論、<ghibli><miyazaki>宮崎駿</miyazaki></ghibli>、NYで一番おいしいほうじ茶ラテのお店についてなら、いくらでも語れます。最近は、左派の逆張り文化について<fingerHeart>考察</fingerHeart>しつつ、ニューヨーク・タイムズのクロスワードの<crossword>答え</crossword>を堂々と検索する日々を送っています。",
     "previewAlt": {
       "equation": "余弦のグラフと積分で、わかったことはゼロだと表すジョーク。",
       "worldBuilding": "木の橋や緑、解説パネルが並ぶ展示のミニチュア。",
@@ -23,13 +24,134 @@
       "ghibli": "カブが登場し、AIでジブリの画風を模倣することを批判するミーム。",
       "bauhaus": "曲線のパイプフレームを持つS533チェアを紹介するバウハウスのポスター。"
     },
-    "selectedWorks": "主な作品",
+    "selectedWorks": "主な制作実績",
     "viewProject": "作品を見る",
     "projects": {
-      "upcoming": { "title": "近日公開…", "category": "UX/UI" },
-      "muji": { "title": "MUJI レスポンシブサイト", "category": "アートディレクション" },
-      "redline": { "title": "Redline", "category": "AI生成の短編映像" },
-      "nypl": { "title": "ニューヨーク公共図書館のブランド刷新", "category": "ダイナミック・ブランディング" }
+      "upcoming": {
+        "title": "準備中",
+        "category": "UI/UXデザイン",
+        "description": "公開前のUI/UXデザインプロジェクトです。詳細はまだ公開されていません。"
+      },
+      "muji": {
+        "title": "MUJI レスポンシブサイト",
+        "category": "アートディレクション",
+        "description": "オンラインで贈り物を選ぶ体験を、より気持ちが伝わるものにするためのレスポンシブECサイトとアートディレクション。",
+        "linkLabel": "MUJIのケーススタディ"
+      },
+      "redline": {
+        "title": "Redline",
+        "category": "AI生成の短編映像",
+        "description": "未来のフォーミュラ1の世界を描いた、AI生成の短編映像。"
+      },
+      "nypl": {
+        "title": "ニューヨーク公共図書館のブランド刷新",
+        "category": "ダイナミック・ブランディング",
+        "description": "ニューヨーク公共図書館のために考案した、変化するビジュアルアイデンティティ。",
+        "linkLabel": "NYPLのケーススタディ"
+      }
+    }
+  },
+  "metadata": {
+    "home": {
+      "title": "ココナ・アカツ｜ポートフォリオ",
+      "description": "FITで学び、プロダクトデザイナーを目指すココナ・アカツのポートフォリオ。自己紹介と主な制作実績をご覧いただけます。"
+    },
+    "about": {
+      "title": "プロフィール｜ココナ・アカツ",
+      "description": "ココナ・アカツの活動を写真で振り返り、制作で使うツールや取り組む分野を紹介します。"
+    }
+  },
+  "about": {
+    "drag": "ドラッグして移動",
+    "toolbox": "制作の道具箱",
+    "diary": {
+      "filmPhoto": "フィルム写真",
+      "untitled": "無題",
+      "scroll": "スクロールして写真を見る",
+      "gallery": "時系列の写真ギャラリー。ドラッグで移動できます",
+      "dragPhotos": "写真を左右にドラッグ",
+      "timeline": "写真のタイムライン。ドラッグで移動できます",
+      "captions": {
+        "firstHackathon": "初めてのAIハッカソン",
+        "figmake": "FITでFig-Make！",
+        "secondHackathon": "AIハッカソン第2弾",
+        "reviewNight": "ポートフォリオレビューの運営ボランティア",
+        "campusLeader": "Figma Campus Leaderとして初登場！"
+      }
+    },
+    "skills": {
+      "product": "プロダクトデザイン",
+      "artDirection": "アートディレクション",
+      "creativeTechnology": "クリエイティブテクノロジー",
+      "research": "UXリサーチ",
+      "interaction": "インタラクションデザイン"
+    }
+  },
+  "carrot": {
+    "launch": "キャロットと話す",
+    "hoverInvite": "キャロットと話す 🥕",
+    "invite": "ねえ…押して話しかけて！",
+    "thinking": "キャロットが考え中",
+    "thinkingPhrases": {
+      "council": "にんじん会議で相談中…",
+      "harvesting": "考えを収穫中…",
+      "nibbling": "質問をかじって考え中…",
+      "overclocking": "にんじんをフル稼働中…"
+    },
+    "questions": {
+      "recent": "ココナは最近どんな制作に取り組んでいる？",
+      "approach": "ココナは新しい課題にどう取り組む？",
+      "guide": "作品をひとつ案内して。"
+    },
+    "projects": {
+      "intro": "どの作品を見たいですか？",
+      "hint": "A、B、Cのどれかを入力してね！",
+      "label": "キャロットが案内できる作品",
+      "confirm": "「{project}」だね。ついてきて！",
+      "cancel": "ここでゆっくりしよう。",
+      "invalid": "A、B、Cのどれかを入力するか、上の作品を選んでね。",
+      "clarify": "もう少し詳しく教えてくれる？",
+      "missing": "キャロットが作品一覧でその作品を見つけられませんでした。"
+    },
+    "labels": {
+      "close": "閉じる",
+      "minimize": "最小化",
+      "restore": "元のサイズに戻す",
+      "expand": "チャットを拡大",
+      "reset": "チャットをリセット",
+      "conversation": "会話",
+      "initialized": "キャロットの準備ができました。",
+      "suggestions": "質問の例",
+      "assistant": "キャロット",
+      "visitor": "あなた",
+      "cancelVoice": "音声の読み込みを中止",
+      "stopVoice": "読み上げを停止",
+      "retryVoice": "音声を再試行",
+      "listen": "メッセージを読み上げる",
+      "ask": "ココナについて質問する",
+      "placeholder": "ココナについて何でも聞いてね…",
+      "send": "メッセージを送信"
+    },
+    "errors": {
+      "unavailable": "キャロットは今、返事ができません。もう一度お試しください。",
+      "rateLimit": "キャロットは少し休憩が必要です。1分ほど待ってからお試しください。",
+      "timeout": "返事に時間がかかりすぎました。もう一度お試しください。",
+      "invalid": "メッセージを読み取れませんでした。質問を短くしてお試しください。"
+    },
+    "tools": {
+      "results": "キャロットのツール実行結果",
+      "rejected": "入力内容が無効でした。",
+      "guide": "「{title}」に案内して",
+      "found": "「{title}」が見つかりました。",
+      "open": "「{title}」を開く",
+      "noLink": "公開できる作品リンクがありません。",
+      "goTo": "「{title}」へ移動",
+      "resumeFound": "公開されている履歴書が見つかりました。",
+      "openResume": "ココナの履歴書を開く",
+      "noContact": "確認済みの公開連絡先がありません。",
+      "introduction": "自己紹介",
+      "selectedWorks": "主な制作実績",
+      "recommendation": "{title} · {description}"
     }
   }
 }

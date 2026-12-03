@@ -7,10 +7,7 @@ import { sprites, spritePath } from "./sprites";
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 function destination(current: number, min: number, max: number, mobile: boolean, facingRight: boolean) {
-  const roll = Math.random();
-  const [low, high] = mobile
-    ? roll < 0.45 ? [30, 75] : roll < 0.85 ? [70, 140] : [130, 220]
-    : roll < 0.4 ? [55, 120] : roll < 0.82 ? [110, 240] : [220, 420];
+  const [low, high] = mobile ? [22, 48] : [30, 72];
   const span = max - min;
   const distance = Math.min(low, span) + Math.random() * (Math.min(high, span) - Math.min(low, span));
   const direction = (facingRight ? 1 : -1) * (Math.random() < 0.18 ? -1 : 1);
@@ -18,7 +15,7 @@ function destination(current: number, min: number, max: number, mobile: boolean,
   const target = clamp(candidate < min || candidate > max ? current - direction * distance : candidate, min, max);
 
   if (Math.abs(target - current) >= 20) return target;
-  const fallback = Math.min(mobile ? 55 : 90, span);
+  const fallback = Math.min(mobile ? 28 : 42, span);
   return clamp(current + (current < (min + max) / 2 ? fallback : -fallback), min, max);
 }
 
@@ -27,14 +24,17 @@ export function useCarrotMotion(
   reduced: boolean, guide: "travel" | "parked" | undefined,
 ) {
   const [entered, setEntered] = useState(false);
+  const [finishedEntrance, setFinishedEntrance] = useState(false);
   const [hopping, setHopping] = useState(false);
-  const [facingRight, setFacingRight] = useState(true);
+  const [facingRight, setFacingRight] = useState(false);
   const [frame, setFrame] = useState(0);
   const [nearRight, setNearRight] = useState(false);
-  const firstHop = useRef(true);
+  const hasPosition = useRef(false);
+  const hasRoamed = useRef(false);
   const pendingHop = useRef<(() => void) | null>(null);
-  const direction = useRef(true);
+  const direction = useRef(false);
   const viewport = useRef({ min: 0, max: 0, mobile: false });
+  const landed = entered && (finishedEntrance || reduced);
   const mode = guide === "travel"
     ? reduced ? "idle" : "hopping"
     : open ? "laptop" : hopping && !reduced ? "hopping" : "idle";
@@ -60,8 +60,17 @@ export function useCarrotMotion(
       const width = document.documentElement.clientWidth;
       const mobile = width < 600;
       const padding = Math.min(mobile ? 6 : 10, (width - size) / 2);
-      viewport.current = { min: padding, max: width - size - padding, mobile };
-      x.set(clamp(x.get(), viewport.current.min, viewport.current.max));
+      const max = Math.max(0, width - size - padding);
+      const min = Math.min(Math.max(padding, width * 0.5), max);
+      viewport.current = { min, max, mobile };
+      const current = x.get();
+      if (!hasPosition.current) {
+        hasPosition.current = true;
+        x.set(max);
+      } else {
+        // Project guidance can park Carrot to the left of the roaming area.
+        x.set(clamp(current, 0, max));
+      }
       setNearRight(x.get() > width - 225);
     }
     const measurePosition = () => measure(button.getBoundingClientRect().width);
@@ -77,7 +86,7 @@ export function useCarrotMotion(
   }, [bunny, entered, x]);
 
   useEffect(() => {
-    if (!entered || open || reduced || guide) return;
+    if (!landed || open || reduced || guide) return;
     let delay = 0;
     let animation = 0;
 
@@ -85,16 +94,19 @@ export function useCarrotMotion(
       delay = window.setTimeout(hop, wait);
     }
 
+    function idlePause() {
+      return (Math.random() < 0.75 ? 18000 : 25000) + Math.random() * 7000;
+    }
+
     function hop() {
+      hasRoamed.current = true;
       const { min, max, mobile } = viewport.current;
       const current = x.get();
-      const initial = firstHop.current;
-      firstHop.current = false;
-      const target = initial
-        ? Math.min(max, current + (mobile ? 90 : 160))
+      const target = current < min
+        ? Math.min(min, current + (mobile ? 48 : 72))
         : destination(current, min, max, mobile, direction.current);
       if (Math.abs(target - current) < 1) {
-        schedule(900);
+        schedule(idlePause());
         return;
       }
       direction.current = target > current;
@@ -104,7 +116,7 @@ export function useCarrotMotion(
       let previousTime: number | undefined;
 
       function move(now: number) {
-        const bounded = clamp(target, viewport.current.min, viewport.current.max);
+        const bounded = clamp(target, 0, viewport.current.max);
         const distance = bounded - x.get();
         const step = Math.min(now - (previousTime ?? now), 32) * 0.042;
         previousTime = now;
@@ -113,17 +125,16 @@ export function useCarrotMotion(
           x.set(bounded);
           setFrame(0);
           setHopping(false);
-          const pause = (Math.random() < 0.75 ? 600 : 950) + Math.random() * 350;
-          schedule(pause);
+          schedule(idlePause());
           return;
         }
-        x.set(clamp(x.get() + Math.sign(distance) * step, viewport.current.min, viewport.current.max));
+        x.set(clamp(x.get() + Math.sign(distance) * step, 0, viewport.current.max));
         animation = requestAnimationFrame(move);
       }
       animation = requestAnimationFrame(move);
     }
 
-    schedule(900);
+    schedule(hasRoamed.current ? 350 : 3000);
     function cancel() {
       window.clearTimeout(delay);
       cancelAnimationFrame(animation);
@@ -133,7 +144,7 @@ export function useCarrotMotion(
       cancel();
       pendingHop.current = null;
     };
-  }, [entered, open, reduced, x, guide]);
+  }, [landed, open, reduced, x, guide]);
 
   useEffect(() => {
     if (!entered || reduced) return;
@@ -153,7 +164,8 @@ export function useCarrotMotion(
   }
 
   return {
-    x, entered, facingRight, nearRight, mode, reduced, stopHop,
+    x, entered, landed, facingRight, nearRight, mode, reduced, stopHop,
+    finishEntrance: () => setFinishedEntrance(true),
     frame: spritePath(sprites[mode][reduced ? 0 : frame % sprites[mode].length]),
   };
 }

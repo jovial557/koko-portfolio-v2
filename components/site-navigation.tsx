@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { resumeUrl } from "@/lib/carrot/project-links";
-import type { Locale } from "@/i18n/routing";
+import { LanguageSwitcher, useLocaleNavigation } from "./language-switcher";
+import { localizedPath, type Locale } from "@/i18n/routing";
 import { ScrambleText } from "./scramble-text";
 
 type Labels = Record<
-  "primary" | "home" | "menu" | "play" | "about" | "resume" | "theme" | "newYork" | "tokyo",
+  "language" | "primary" | "home" | "menu" | "play" | "about" | "resume" | "theme" | "newYork" | "tokyo",
   string
 >;
 
@@ -29,6 +30,7 @@ function ClockLine({ children, reduced }: { children: string; reduced: boolean }
   return (
     <motion.span
       aria-hidden={!present}
+      data-locale-text
       style={{ position: "absolute", inset: 0 }}
       initial={{ y: reduced ? 0 : "100%" }}
       animate={{ y: 0 }}
@@ -107,9 +109,10 @@ function toggleTheme() {
 }
 
 export function SiteNavigation({ locale, labels }: { locale: Locale; labels: Labels }) {
+  useLocaleNavigation(locale);
   return (
     <header className="site-header">
-      <Link className="site-brand" href="/" aria-label={labels.home}>KOKONA</Link>
+      <Link className="site-brand" href={localizedPath("/", locale)} aria-label={labels.home}>KOKONA</Link>
       <SiteClock locale={locale} labels={labels} />
       <div className="header-actions">
         <details
@@ -121,11 +124,11 @@ export function SiteNavigation({ locale, labels }: { locale: Locale; labels: Lab
             }
           }}
         >
-          <summary>{labels.menu}</summary>
-          <NavigationLinks labels={labels} />
+          <summary data-locale-text>{labels.menu}</summary>
+          <NavigationLinks locale={locale} labels={labels} />
         </details>
         <div className="desktop-menu">
-          <NavigationLinks labels={labels} />
+          <NavigationLinks locale={locale} labels={labels} />
         </div>
         <button className="theme-button" type="button" onClick={toggleTheme} aria-label={labels.theme}>
           <span aria-hidden="true" />
@@ -135,12 +138,13 @@ export function SiteNavigation({ locale, labels }: { locale: Locale; labels: Lab
   );
 }
 
-function NavigationLinks({ labels }: { labels: Labels }) {
+function NavigationLinks({ locale, labels }: { locale: Locale; labels: Labels }) {
   return (
     <nav className="site-nav" aria-label={labels.primary}>
       <ScrambleText label={labels.play} href={`${originalSite}/play`} />
-      <ScrambleText label={labels.about} href={`${originalSite}/about`} />
+      <ScrambleText label={labels.about} href={localizedPath("/about", locale)} />
       <ScrambleText label={labels.resume} href={resumeUrl} />
+      <LanguageSwitcher locale={locale} label={labels.language} />
     </nav>
   );
 }

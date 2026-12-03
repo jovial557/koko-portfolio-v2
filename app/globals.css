@@ -107,7 +107,7 @@ html {
 }
 
 .site-nav {
-  gap: clamp(18px, 3.4vw, 48px);
+  gap: clamp(15px, calc(8vw - 48px), 48px);
 }
 
 .site-nav a,
@@ -225,6 +225,7 @@ html {
 }
 
 :lang(ja) .intro h1 {
+  font-family: "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
   font-size: clamp(2.5rem, 6vw, 4.25rem);
   font-style: normal;
   line-height: 1.2;
@@ -395,4 +396,88 @@ html {
   .selected-works .project-row {
     transition: background-color 220ms ease;
   }
+}
+
+:root:lang(ja) {
+  --font-japanese: var(--font-noto-sans-jp), "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  --font-body: var(--font-japanese);
+  --font-title: var(--font-japanese);
+  --font-project: var(--font-japanese);
+  --font-label: var(--font-japanese);
+  --font-film-diary: var(--font-japanese);
+  line-break: strict;
+}
+
+:root:lang(ja) .site-brand {
+  font-family: var(--font-figtree), sans-serif;
+}
+
+:root:lang(ja) .intro-columns {
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+  line-height: 1.75;
+  font-weight: 400;
+  overflow-wrap: break-word;
+}
+
+:root:lang(ja) .intro-columns .whitespace-nowrap {
+  white-space: normal;
+  display: inline;
+}
+
+:root:lang(ja) .project-title {
+  font-size: clamp(1.25rem, 2.5vw, 1.65rem);
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+.language-switcher,
+.language-switcher > span {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.language-switcher {
+  font: 13px/1.4 var(--font-ibm-plex-mono), monospace;
+}
+
+.site-nav .language-switcher a {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 32px;
+  color: var(--muted);
+  transition: color 150ms ease;
+}
+
+.language-divider {
+  color: var(--muted);
+}
+
+.site-nav .language-switcher a:is(:hover, :focus-visible, [aria-current]) {
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-nav .language-switcher a { transition: none; }
+}
+
+::highlight(locale-scramble) {
+  color: transparent;
+}
+
+.locale-scramble-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 32;
+  overflow: clip;
+  pointer-events: none;
+  user-select: none;
+}
+
+.locale-scramble-overlay span {
+  position: absolute;
+  display: grid;
+  justify-content: center;
+  overflow: clip;
+  white-space: nowrap;
 }
