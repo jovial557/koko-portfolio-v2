@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { localizedPath, type Locale } from "@/i18n/routing";
 import { queueLocaleScramble, resumeLocaleScramble } from "./locale-scramble";
 
@@ -32,6 +31,14 @@ export function useLocaleNavigation(locale: Locale) {
 export function LanguageSwitcher({ locale, label }: { locale: Locale; label: string }) {
   const router = useRouter();
   const pathname = usePathname();
+  const indicator = useRef<HTMLSpanElement>(null);
+  const slide = useRef<Animation | null>(null);
+  const japanese = locale === "ja";
+
+  useLayoutEffect(() => () => {
+    slide.current?.cancel();
+    slide.current = null;
+  }, [locale]);
 
   function change(next: Locale) {
     if (next === locale) return;
@@ -53,28 +60,41 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
     router.push(destination, { scroll: false });
   }
 
+  async function toggle() {
+    if (slide.current?.playState === "running") return;
+    const next = japanese ? "en" : "ja";
+    const thumb = indicator.current;
+    if (thumb?.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      slide.current?.cancel();
+      const from = japanese ? "100%" : "0";
+      const to = japanese ? "0" : "100%";
+      slide.current = thumb.animate(
+        [{ transform: `translateX(${from})` }, { transform: `translateX(${to})` }],
+        { duration: 200, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "forwards" },
+      );
+      try {
+        await slide.current.finished;
+      } catch {
+        return;
+      }
+    }
+    change(next);
+  }
+
   return (
-    <div className="language-switcher" role="group" aria-label={label}>
-      {(["en", "ja"] as const).map((next, index) => (
-        <span key={next}>
-          {index > 0 && <span className="language-divider" aria-hidden="true">/</span>}
-          <Link
-            href={localizedPath(pathname, next)}
-            lang={next}
-            hrefLang={next}
-            aria-label={next === "en" ? "English" : "日本語"}
-            aria-current={locale === next ? "true" : undefined}
-            prefetch={false}
-            scroll={false}
-            onNavigate={(event) => {
-              event.preventDefault();
-              change(next);
-            }}
-          >
-            {next === "en" ? "EN" : "JP"}
-          </Link>
-        </span>
-      ))}
-    </div>
+    <button
+      type="button"
+      className="language-switcher"
+      role="switch"
+      aria-label={label}
+      aria-checked={japanese}
+      onClick={() => void toggle()}
+    >
+      <span className="language-track" aria-hidden="true">
+        <span ref={indicator} className="language-indicator" />
+        <span className="language-option">EN</span>
+        <span className="language-option">JP</span>
+      </span>
+    </button>
   );
 }

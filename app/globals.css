@@ -430,35 +430,48 @@ html {
   line-height: 1.4;
 }
 
-.language-switcher,
-.language-switcher > span {
+.language-switcher {
   display: inline-flex;
   align-items: center;
-  white-space: nowrap;
+  width: max-content;
+  min-height: 44px;
+  cursor: pointer;
+  font: 12px/1 var(--font-ibm-plex-mono), monospace;
 }
 
-.language-switcher {
-  font: 13px/1.4 var(--font-ibm-plex-mono), monospace;
+.language-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 32px);
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  background: var(--line);
 }
 
-.site-nav .language-switcher a {
-  display: inline-flex;
-  justify-content: center;
-  min-width: 32px;
+.language-indicator {
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / 2);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.language-switcher[aria-checked="true"] .language-indicator {
+  transform: translateX(100%);
+}
+
+.language-option {
+  position: relative;
+  padding-block: 5px;
   color: var(--muted);
-  transition: color 150ms ease;
+  text-align: center;
 }
 
-.language-divider {
-  color: var(--muted);
-}
-
-.site-nav .language-switcher a:is(:hover, :focus-visible, [aria-current]) {
+.language-switcher[aria-checked="false"] .language-option:nth-last-child(2),
+.language-switcher[aria-checked="true"] .language-option:last-child {
   color: var(--text);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .site-nav .language-switcher a { transition: none; }
 }
 
 ::highlight(locale-scramble) {
