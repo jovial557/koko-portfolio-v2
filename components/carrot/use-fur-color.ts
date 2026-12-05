@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { furColors, type FurColor } from "./sprites";
 
-const storageKey = "carrot-fur";
+const storageKey = "carrot-appearance";
 const changeEvent = "carrot-fur-change";
 let memory: FurColor | null = null;
 

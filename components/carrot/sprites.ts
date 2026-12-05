@@ -6,7 +6,7 @@ export const sprites = {
 } as const;
 
 // "white" is the original art in the folder root; other colors are recolored sets in subfolders.
-export const furColors = ["white", "ginger", "cream", "chocolate", "lilac", "grey"] as const;
+export const furColors = ["white", "brown", "bw", "grey", "lilac", "ginger", "cream", "chocolate"] as const;
 export type FurColor = (typeof furColors)[number];
 
 export function spritePath(frame: string, fur: FurColor = "white") {

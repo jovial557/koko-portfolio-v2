@@ -153,16 +153,21 @@
       "selectedWorks": "主な制作実績",
       "recommendation": "{title} · {description}"
     },
-    "fur": {
-      "toggle": "キャロットの毛の色を変える",
-      "label": "毛の色",
+    "personalize": {
+      "chat": "チャットする",
+      "open": "カスタマイズ",
+      "title": "キャロットをカスタマイズ",
+      "close": "見た目の選択を閉じる",
+      "appearance": "見た目",
       "colors": {
-        "white": "スノー",
+        "white": "オリジナル",
+        "brown": "ブラウン",
+        "bw": "白黒",
+        "grey": "グレー",
+        "lilac": "ライラック",
         "ginger": "ジンジャー",
         "cream": "クリーム",
-        "chocolate": "チョコレート",
-        "lilac": "ライラック",
-        "grey": "グレー"
+        "chocolate": "チョコレート"
       }
     }
   }

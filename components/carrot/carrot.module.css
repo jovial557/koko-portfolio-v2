@@ -13,7 +13,14 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.bunny:focus-visible {
+.bunnyButton {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.bunnyButton:focus-visible {
   outline-offset: -4px;
 }
 
@@ -159,70 +166,6 @@
 
 .reset:hover { color: #e5e5e5; }
 
-/* Fur color picker */
-.terminal:has(.furPicker) { grid-template-rows: 32px auto minmax(0, 1fr) auto; }
-
-.titleActions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
-
-.furToggle {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.furToggle:hover,
-.furToggle[aria-expanded="true"] { background: #3c3c3c; }
-.furToggle { overflow: hidden; }
-.furToggle img { width: 34px; height: 34px; max-width: none; margin-top: 2px; image-rendering: pixelated; }
-
-.furPicker {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  gap: 6px;
-  margin: 0;
-  padding: 10px 12px 12px;
-  border: 0;
-  border-bottom: 1px solid var(--terminal-border);
-  background: #252525;
-}
-
-.furPicker legend {
-  float: left;
-  grid-column: 1 / -1;
-  width: 100%;
-  margin-bottom: 2px;
-  color: var(--terminal-secondary);
-  font-size: 11px;
-}
-
-.furOption {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 6px 4px 5px;
-  border: 1px solid var(--terminal-border);
-  border-radius: 8px;
-  color: #aaa;
-  font-size: 10px;
-  line-height: 1.2;
-  cursor: pointer;
-}
-
-.furOption input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* The sprite art fills only the middle of its 192px canvas, so show it larger and trim the empty edges. */
-.furOption img { width: 60px; height: 60px; max-width: none; margin: -12px 0 -14px; image-rendering: pixelated; }
-.furOption:hover { border-color: #5a5a5a; color: #e5e5e5; }
-.furOption:has(input:checked) { border-color: var(--terminal-accent); color: #e5e5e5; background: #2d3540; }
-.furOption:has(input:focus-visible) { outline: 2px solid var(--terminal-accent); outline-offset: 2px; }
 
 .conversation {
   min-height: 0;
@@ -398,3 +341,165 @@
 .resizeHandle:is([data-edge="w"], [data-edge="nw"], [data-edge="sw"]) { left: 0; }
 .resizeHandle:is([data-edge="ne"], [data-edge="sw"]) { cursor: nesw-resize; }
 .resizeHandle:is([data-edge="nw"], [data-edge="se"]) { cursor: nwse-resize; }
+
+/* Hover actions and the Personalize Carrot panel */
+.actions,
+.picker {
+  --carrot-orange: #e99045;
+}
+
+.actions {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% - 4px);
+  z-index: 3;
+  display: flex;
+  width: max-content;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 4px;
+}
+
+.action {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid rgb(128 128 128 / 22%);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 5px 18px rgb(0 0 0 / 7.5%);
+  font: 12px/1.3 var(--font-project);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 200ms cubic-bezier(.22, 1, .36, 1), border-color 200ms cubic-bezier(.22, 1, .36, 1), scale 200ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.action:hover,
+.action:focus-visible {
+  border-color: color-mix(in srgb, var(--carrot-orange) 35%, var(--surface));
+  background: color-mix(in srgb, var(--carrot-orange) 12%, var(--surface));
+  scale: 1.045;
+}
+
+.action:active { scale: 0.96; }
+
+.actionIcon {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  transition: rotate 200ms cubic-bezier(.22, 1, .36, 1), translate 200ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.action:hover .actionIcon,
+.action:focus-visible .actionIcon {
+  rotate: -12deg;
+  translate: 1px 0;
+}
+
+.picker {
+  position: fixed;
+  z-index: 32;
+  width: min(350px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--carrot-orange) 52%, var(--surface));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--carrot-orange) 9%, var(--surface));
+  color: var(--text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 24%);
+  font: 13px/1.3 var(--font-project);
+}
+
+.pickerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.pickerHeader strong { font-weight: 500; }
+
+.pickerHeader button {
+  opacity: 0.7;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pickerHeader button:hover { opacity: 1; }
+
+.pickerLabel {
+  margin-bottom: 10px;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.pickerGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  gap: 6px;
+}
+
+.pickerOption {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: 1px solid color-mix(in srgb, var(--carrot-orange) 52%, var(--surface));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--carrot-orange) 16%, var(--surface));
+  font-size: 11px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color 200ms cubic-bezier(.22, 1, .36, 1), border-color 200ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.pickerOption:hover,
+.pickerOption:focus-visible,
+.pickerOption[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--carrot-orange) 75%, var(--surface));
+  background: color-mix(in srgb, var(--carrot-orange) 38%, var(--surface));
+}
+
+.action:focus-visible,
+.pickerOption:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.pickerOption img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.pickerCheck {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action,
+  .actionIcon,
+  .pickerOption { transition: none; }
+  .action:hover,
+  .action:focus-visible,
+  .action:active { scale: 1; }
+  .action:hover .actionIcon,
+  .action:focus-visible .actionIcon { rotate: none; translate: none; }
+}

@@ -22,6 +22,7 @@ function destination(current: number, min: number, max: number, mobile: boolean,
 export function useCarrotMotion(
   open: boolean, bunny: RefObject<HTMLButtonElement | null>, x: MotionValue<number>,
   reduced: boolean, guide: "travel" | "parked" | undefined, fur: FurColor,
+  hold = false,
 ) {
   const [entered, setEntered] = useState(false);
   const [finishedEntrance, setFinishedEntrance] = useState(false);
@@ -31,6 +32,7 @@ export function useCarrotMotion(
   const [nearRight, setNearRight] = useState(false);
   const hasPosition = useRef(false);
   const hasRoamed = useRef(false);
+  const wasHeld = useRef(false);
   const pendingHop = useRef<(() => void) | null>(null);
   const direction = useRef(false);
   const viewport = useRef({ min: 0, max: 0, mobile: false });
@@ -89,7 +91,8 @@ export function useCarrotMotion(
   }, [bunny, entered, x]);
 
   useEffect(() => {
-    if (!landed || open || reduced || guide) return;
+    if (hold) wasHeld.current = true;
+    if (!landed || open || hold || reduced || guide) return;
     let delay = 0;
     let animation = 0;
 
@@ -137,7 +140,9 @@ export function useCarrotMotion(
       animation = requestAnimationFrame(move);
     }
 
-    schedule(hasRoamed.current ? 350 : 3000);
+    // After a hover or the personalize panel, rest before the next hop instead of hopping right away.
+    schedule(wasHeld.current ? idlePause() : hasRoamed.current ? 350 : 3000);
+    wasHeld.current = false;
     function cancel() {
       window.clearTimeout(delay);
       cancelAnimationFrame(animation);
@@ -147,7 +152,7 @@ export function useCarrotMotion(
       cancel();
       pendingHop.current = null;
     };
-  }, [landed, open, reduced, x, guide]);
+  }, [landed, open, hold, reduced, x, guide]);
 
   useEffect(() => {
     if (!entered || reduced) return;
