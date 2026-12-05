@@ -152,6 +152,18 @@
       "introduction": "自己紹介",
       "selectedWorks": "主な制作実績",
       "recommendation": "{title} · {description}"
+    },
+    "fur": {
+      "toggle": "キャロットの毛の色を変える",
+      "label": "毛の色",
+      "colors": {
+        "white": "スノー",
+        "ginger": "ジンジャー",
+        "cream": "クリーム",
+        "chocolate": "チョコレート",
+        "lilac": "ライラック",
+        "grey": "グレー"
+      }
     }
   }
 }

@@ -152,6 +152,18 @@
       "introduction": "Introduction",
       "selectedWorks": "Selected Works",
       "recommendation": "{title} · {description}"
+    },
+    "fur": {
+      "toggle": "Change Carrot’s fur color",
+      "label": "Fur color",
+      "colors": {
+        "white": "Snow",
+        "ginger": "Ginger",
+        "cream": "Cream",
+        "chocolate": "Chocolate",
+        "lilac": "Lilac",
+        "grey": "Grey"
+      }
     }
   }
 }

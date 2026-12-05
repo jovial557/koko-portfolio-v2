@@ -15,7 +15,8 @@ import { ToolLog } from "./tool-log";
 import { replyErrorMessage, streamReply } from "./stream-reply";
 import { useCarrotVoice } from "./use-carrot-voice";
 import { displayWords, type TextRange } from "./voice-timing";
-import { sprites, spritePath } from "./sprites";
+import { furColors, sprites, spritePath } from "./sprites";
+import { setFurColor, useFurColor } from "./use-fur-color";
 import styles from "./carrot.module.css";
 
 const projectPaths = new RegExp(
@@ -40,6 +41,7 @@ function Thinking({ reduced }: { reduced: boolean }) {
   const t = useTranslations("carrot");
   const [frame, setFrame] = useState(0);
   const [phrase, setPhrase] = useState(0);
+  const fur = useFurColor();
 
   useEffect(() => {
     if (reduced) return;
@@ -53,7 +55,7 @@ function Thinking({ reduced }: { reduced: boolean }) {
 
   return (
     <div className={styles.thinking} role="status" aria-label={t("thinking")}>
-      <Image src={spritePath(sprites.laptop[frame])} width={24} height={24} alt="" unoptimized />
+      <Image src={spritePath(sprites.laptop[frame], fur)} width={24} height={24} alt="" unoptimized />
       <span aria-hidden="true" data-locale-text>✳ {t(`thinkingPhrases.${thinkingPhrases[phrase]}`)}</span>
     </div>
   );
@@ -141,6 +143,8 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
   const [error, setError] = useState<string | null>(null);
   const thinking = status === "waiting";
   const voice = useCarrotVoice();
+  const fur = useFurColor();
+  const [furOpen, setFurOpen] = useState(false);
 
   useLayoutEffect(() => {
     const layer = viewport.current;
@@ -471,8 +475,40 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
                 >{expanded ? "−" : "+"}</button>
               </div>
               <h2>CarrotLLM</h2>
-              <button type="button" className={styles.reset} aria-label={t("labels.reset")} onClick={reset}>↺</button>
+              <div className={styles.titleActions}>
+                <button
+                  type="button"
+                  className={styles.furToggle}
+                  aria-label={t("fur.toggle")}
+                  aria-expanded={furOpen}
+                  aria-controls="carrot-fur-picker"
+                  title={t("fur.toggle")}
+                  onClick={() => setFurOpen((current) => !current)}
+                >
+                  <Image src={spritePath(sprites.idle[0], fur)} width={20} height={20} alt="" unoptimized />
+                </button>
+                <button type="button" className={styles.reset} aria-label={t("labels.reset")} onClick={reset}>↺</button>
+              </div>
             </header>
+
+            {furOpen && (
+              <fieldset id="carrot-fur-picker" className={styles.furPicker}>
+                <legend data-locale-text>{t("fur.label")}</legend>
+                {furColors.map((color) => (
+                  <label key={color} className={styles.furOption}>
+                    <input
+                      type="radio"
+                      name="carrot-fur"
+                      value={color}
+                      checked={fur === color}
+                      onChange={() => setFurColor(color)}
+                    />
+                    <Image src={spritePath(sprites.idle[0], color)} width={40} height={40} alt="" unoptimized />
+                    <span data-locale-text>{t(`fur.colors.${color}`)}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
 
             <div className={styles.conversation} ref={scroll} role="log" aria-label={t("labels.conversation")}>
               {messages.length === 0 ? (

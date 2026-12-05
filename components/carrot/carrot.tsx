@@ -9,6 +9,7 @@ import { portfolioSections } from "@/lib/carrot/project-links";
 import { CarrotChat } from "./carrot-chat";
 import { useCarrotGuide } from "./use-carrot-guide";
 import { useCarrotMotion } from "./use-carrot-motion";
+import { useFurColor } from "./use-fur-color";
 import styles from "./carrot.module.css";
 
 export function Carrot() {
@@ -20,8 +21,9 @@ export function Carrot() {
   const bunny = useRef<HTMLButtonElement>(null);
   const x = useMotionValue(0);
   const reduced = Boolean(useReducedMotion());
+  const fur = useFurColor();
   const guide = useCarrotGuide(bunny, x, reduced);
-  const movement = useCarrotMotion(open, bunny, x, reduced, guide.guide?.phase);
+  const movement = useCarrotMotion(open, bunny, x, reduced, guide.guide?.phase, fur);
 
   useEffect(() => {
     if (!movement.landed || open || inviteShown.current) return;

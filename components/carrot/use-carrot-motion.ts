@@ -2,7 +2,7 @@
 
 import { type MotionValue } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { sprites, spritePath } from "./sprites";
+import { sprites, spritePath, type FurColor } from "./sprites";
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -21,7 +21,7 @@ function destination(current: number, min: number, max: number, mobile: boolean,
 
 export function useCarrotMotion(
   open: boolean, bunny: RefObject<HTMLButtonElement | null>, x: MotionValue<number>,
-  reduced: boolean, guide: "travel" | "parked" | undefined,
+  reduced: boolean, guide: "travel" | "parked" | undefined, fur: FurColor,
 ) {
   const [entered, setEntered] = useState(false);
   const [finishedEntrance, setFinishedEntrance] = useState(false);
@@ -42,14 +42,17 @@ export function useCarrotMotion(
   useEffect(() => {
     const images = Object.values(sprites).flat().map((frame) => {
       const image = new window.Image();
-      image.src = spritePath(frame);
+      image.src = spritePath(frame, fur);
       return image;
     });
-    const entrance = window.setTimeout(() => setEntered(true), reduced ? 0 : 1600);
     return () => {
-      window.clearTimeout(entrance);
       images.length = 0;
     };
+  }, [fur]);
+
+  useEffect(() => {
+    const entrance = window.setTimeout(() => setEntered(true), reduced ? 0 : 1600);
+    return () => window.clearTimeout(entrance);
   }, [reduced]);
 
   useLayoutEffect(() => {
@@ -166,6 +169,6 @@ export function useCarrotMotion(
   return {
     x, entered, landed, facingRight, nearRight, mode, reduced, stopHop,
     finishEntrance: () => setFinishedEntrance(true),
-    frame: spritePath(sprites[mode][reduced ? 0 : frame % sprites[mode].length]),
+    frame: spritePath(sprites[mode][reduced ? 0 : frame % sprites[mode].length], fur),
   };
 }
