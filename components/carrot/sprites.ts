@@ -5,6 +5,10 @@ export const sprites = {
   laptop: ["on_laptop_01.png", "on_laptop_02.png"],
 } as const;
 
-export function spritePath(frame: string) {
-  return assetPath + frame;
+// "white" is the original art in the folder root; other colors are recolored sets in subfolders.
+export const furColors = ["white", "ginger", "cream", "chocolate", "lilac", "grey"] as const;
+export type FurColor = (typeof furColors)[number];
+
+export function spritePath(frame: string, fur: FurColor = "white") {
+  return assetPath + (fur === "white" ? "" : `${fur}/`) + frame;
 }
