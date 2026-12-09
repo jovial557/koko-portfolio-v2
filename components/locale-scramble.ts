@@ -9,23 +9,12 @@ const progressiveSteps = 18;
 // The title scrambles alongside the first paragraph.
 const sweepOrder = ["intro-first", "intro-second", "intro-third"];
 const sweepDelay = 160;
-const sweepDuration = 1800;
-const wordScramble = 280;
+const wordScramble = 95;
 
 const transitionKey = "koko-locale-transition";
 let pendingFrame = 0;
 let stopActiveScramble: (() => void) | undefined;
 let checkedTransition = false;
-
-type SourceWord = {
-  text: string;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  font: string;
-  color: string;
-};
 
 type LocaleTransition = {
   locale: Locale;
@@ -33,7 +22,6 @@ type LocaleTransition = {
   x: number;
   y: number;
   expires: number;
-  source?: Record<string, SourceWord[]>;
 };
 
 export function queueLocaleScramble(locale: Locale, pathname: string) {
@@ -129,73 +117,41 @@ function glyphRange(node: Text, start: number, end: number) {
   return range;
 }
 
-function readText(locale: Locale, source?: Record<string, SourceWord[]>) {
+function readText(locale: Locale) {
   const graphemes = typeof Intl.Segmenter === "function"
     ? new Intl.Segmenter(locale, { granularity: "grapheme" })
     : undefined;
-  const words = source && typeof Intl.Segmenter === "function"
+  const words = typeof Intl.Segmenter === "function"
     ? new Intl.Segmenter(locale, { granularity: "word" })
     : undefined;
   const targets = [];
   for (const element of document.querySelectorAll<HTMLElement>(textSelector)) {
-    if (!element.getClientRects().length) continue;
-    // Rich introductory copy contains inline illustrations and different line wraps
-    // in each locale. Never paint outgoing glyphs over its new layout.
-    if (element.matches('p[data-locale-text^="intro-"]')) continue;
-    const main = element.closest('main[lang]');
-    if (main && main.getAttribute('lang') !== locale) continue;
-    const original = source?.[element.dataset.localeText ?? ""];
+    if (!element.getClientRects().length || !element.getBoundingClientRect().width) continue;
+    const main = element.closest("main[lang]");
+    if (main && main.getAttribute("lang") !== locale) continue;
+    const sequential = element.matches("p");
     const glyphs: Glyph[] = [];
     let wordCount = 0;
     for (const node of textNodes(element)) {
-      for (const { segment, index } of segments(node.data, original ? words : graphemes)) {
-        if (original && !segment.trim()) continue;
-        if (original && /[\p{L}\p{N}]/u.test(segment)) wordCount++;
-        for (const part of original ? segments(segment, graphemes) : [{ segment, index: 0 }]) {
-          const scramble = /^[\p{L}\p{N}]/u.test(part.segment);
-          if (!scramble && !original) continue;
+      const parts = sequential
+        ? (words ? Array.from(words.segment(node.data)) : Array.from(node.data.matchAll(/[\p{L}\p{N}]+/gu), m => ({ segment: m[0], index: m.index ?? 0 })))
+        : Array.from(segments(node.data, graphemes));
+      for (const { segment, index } of parts) {
+        if (!/[\p{L}\p{N}]/u.test(segment)) continue;
+        const word = sequential ? wordCount++ : 0;
+        for (const part of segments(segment, graphemes)) {
+          if (!/^[\p{L}\p{N}]/u.test(part.segment)) continue;
           const start = index + part.index;
-          glyphs.push({ node, text: node.data, start, end: start + part.segment.length, word: Math.max(0, wordCount - 1), scramble });
+          glyphs.push({ node, text: node.data, start, end: start + part.segment.length, word, scramble: true });
         }
       }
     }
-    const progressive = element.matches("p") || glyphs.length > 32;
+    const progressive = glyphs.length > 32;
     const stride = progressive ? Math.ceil(glyphs.length / progressiveSteps) : 1;
     const windowSize = progressive ? Math.max(progressiveWindow, stride) : glyphs.length;
-    if (glyphs.length) {
-      targets.push({ element, glyphs, stride, windowSize, original, wordCount, key: element.dataset.localeText, startAt: sweepDelay });
-    }
+    if (glyphs.length) targets.push({ element, glyphs, stride, windowSize, sequential, wordCount, key: element.dataset.localeText, startAt: sweepDelay });
   }
   return targets;
-}
-
-function showSource(
-  words: SourceWord[], bounds: DOMRect, boundary: DOMRect | undefined, fragment: DocumentFragment,
-) {
-  for (const word of words) {
-    const left = bounds.left + word.left;
-    const top = bounds.top + word.top;
-    if (top + word.height / 2 > bounds.bottom || left >= bounds.right) continue;
-    if (boundary) {
-      const center = top + word.height / 2;
-      const boundaryCenter = boundary.top + boundary.height / 2;
-      const tolerance = boundary.height / 2;
-      if (center < boundaryCenter - tolerance || (center <= boundaryCenter + tolerance && left < boundary.right)) continue;
-    }
-    const label = document.createElement("span");
-    label.textContent = word.text;
-    label.dataset.localeSourceWord = "";
-    Object.assign(label.style, {
-      left: `${left}px`,
-      top: `${top}px`,
-      width: `${Math.min(Math.ceil(word.width + 1), bounds.right - left)}px`,
-      height: `${word.height}px`,
-      font: word.font,
-      lineHeight: `${word.height}px`,
-      color: word.color,
-    });
-    fragment.append(label);
-  }
 }
 
 function textBackground(element: HTMLElement) {
@@ -206,26 +162,23 @@ function textBackground(element: HTMLElement) {
   return "var(--surface)";
 }
 
-function scrambleLocalizedText(locale: Locale, pathname: string, source?: Record<string, SourceWord[]>) {
+function scrambleLocalizedText(locale: Locale, pathname: string) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   if (reduced.matches) return;
   const highlights = typeof globalThis.Highlight === "function" ? globalThis.CSS?.highlights : undefined;
   const backgrounds = new Map<HTMLElement, string>();
 
-  const targets = readText(locale, source);
+  const targets = readText(locale);
   if (!targets.length) return;
 
-  // Each paragraph starts once the previous one has fully settled.
-  const sequence = sweepOrder.flatMap((key) => targets.filter((target) => target.original && target.key === key));
-  const sequenceWords = sequence.reduce((sum, target) => sum + target.wordCount, 0);
-  const stagger = Math.min(70, Math.max(18, sweepDuration / Math.max(1, sequenceWords)));
+  // Only one body-copy word animates at any moment, in reading order.
+  const ordered = sweepOrder.flatMap((key) => targets.filter((target) => target.sequential && target.key === key));
+  const sequence = [...ordered, ...targets.filter(target => target.sequential && !ordered.includes(target))];
   let startAt = sweepDelay;
   for (const target of sequence) {
     target.startAt = startAt;
-    startAt += Math.max(0, target.wordCount - 1) * stagger + wordScramble;
+    startAt += target.wordCount * wordScramble;
   }
-  const wordsAt = (elapsed: number, wordCount: number) =>
-    Math.min(wordCount, Math.max(0, Math.floor(elapsed / stagger) + 1));
 
   // Ranges mask only the changing glyphs. The original text and media still
   // determine line breaks, layout, selection, and accessible names.
@@ -273,6 +226,9 @@ function scrambleLocalizedText(locale: Locale, pathname: string, source?: Record
         fontSize: style.fontSize,
         fontStyle: style.fontStyle,
         fontWeight: style.fontWeight,
+        overflow: "hidden",
+        whiteSpace: "nowrap",
+        boxSizing: "border-box",
       });
       if (!highlight) {
         // On older browsers, cover the same measured glyph box with its surface color.
@@ -287,29 +243,21 @@ function scrambleLocalizedText(locale: Locale, pathname: string, source?: Record
       return rect;
     }
 
-    for (const { element, glyphs, stride, windowSize, original, wordCount, startAt } of targets) {
-      if (!original) {
+    for (const { glyphs, stride, windowSize, sequential, wordCount, startAt } of targets) {
+      if (!sequential) {
         const start = resolved * stride;
         if (start >= glyphs.length) continue;
         active = true;
         for (const glyph of glyphs.slice(start, start + windowSize)) paint(glyph, true);
         continue;
       }
-
-      // Words before `settled` show Japanese, words before `started` scramble,
-      // and the outgoing-language snapshot stays visible ahead of the scrambling front.
-      const started = elapsed < startAt ? 0 : wordsAt(elapsed - startAt, wordCount);
-      const settled = elapsed < startAt + wordScramble ? 0 : wordsAt(elapsed - startAt - wordScramble, wordCount);
-      if (settled >= wordCount) continue;
+      const word = Math.floor((elapsed - startAt) / wordScramble);
+      if (word >= wordCount) continue;
       active = true;
-      let boundary: DOMRect | undefined;
-      for (const glyph of glyphs) {
-        if (glyph.word < settled) continue;
-        const scrambling = glyph.word < started;
-        const rect = paint(glyph, scrambling && glyph.scramble);
-        if (scrambling && rect?.width) boundary = rect;
-      }
-      if (started < wordCount) showSource(original, element.getBoundingClientRect(), boundary, fragment);
+      if (word < 0) continue;
+      // Mask only this word in the incoming layout. All other words, punctuation,
+      // inline media, and line breaks remain exactly as rendered by React.
+      for (const glyph of glyphs) if (glyph.word === word) paint(glyph, true);
     }
 
     overlay.replaceChildren(fragment);
