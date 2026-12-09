@@ -20,7 +20,7 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
-// Apply a saved preference before the page paints. CSS provides the system default.
+// Apply a saved preference before the page paints. Without one the site opens in light mode.
 const initializeTheme = `try {
   const theme = localStorage.getItem("koko-theme");
   if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;

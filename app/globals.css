@@ -12,16 +12,6 @@
   --font-label: var(--font-ibm-plex-mono), "Hiragino Kaku Gothic ProN", "Yu Gothic", monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --surface: #141414;
-    --text: #fff;
-    --muted: #bababa;
-    --line: #292929;
-  }
-}
-
 :root[data-theme="dark"] {
   color-scheme: dark;
   --surface: #141414;
@@ -132,18 +122,79 @@ html {
 }
 
 .theme-button {
-  display: grid;
+  position: relative;
+  display: block;
   width: 32px;
   height: 44px;
-  place-items: center;
   cursor: pointer;
 }
 
-.theme-button span {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: currentColor;
+.theme-bulb {
+  position: absolute;
+  top: -48px;
+  left: 50%;
+  margin-left: -22px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.theme-bulb-cord {
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.theme-bulb-socket {
+  fill: currentColor;
+}
+
+.theme-bulb-glass {
+  fill: #ffc83d;
+  filter: drop-shadow(0 0 7px rgb(255 200 61 / 0.75));
+  transition: fill 200ms ease, filter 200ms ease;
+}
+
+:root[data-theme="dark"] .theme-bulb-glass {
+  fill: #3a3a3a;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  filter: none;
+}
+
+.theme-bulb-sway {
+  transform-box: view-box;
+  transform-origin: 22px 0;
+}
+
+.theme-bulb-pull {
+  animation: bulb-pull 1s ease-in-out;
+}
+
+.theme-button:hover .theme-bulb-sway,
+.theme-button:focus-visible .theme-bulb-sway {
+  animation: bulb-sway 2.4s ease-in-out infinite;
+}
+
+@keyframes bulb-pull {
+  0% { transform: translateY(0); }
+  16% { transform: translateY(20px); }
+  34% { transform: translateY(-6px); }
+  50% { transform: translateY(7px); }
+  66% { transform: translateY(-3px); }
+  82% { transform: translateY(1.5px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes bulb-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-bulb-pull,
+  .theme-button:hover .theme-bulb-sway,
+  .theme-button:focus-visible .theme-bulb-sway {
+    animation: none;
+  }
 }
 
 .mobile-menu {
@@ -340,11 +391,6 @@ html {
 
   .theme-button {
     width: 28px;
-  }
-
-  .theme-button span {
-    width: 11px;
-    height: 11px;
   }
 
   .intro-columns {
