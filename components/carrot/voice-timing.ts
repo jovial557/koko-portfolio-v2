@@ -49,7 +49,16 @@ export function speechChunks(original: string): SpeechChunk[] {
   replace(/[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|[\u200D\uFE0E\uFE0F]/gu);
   replace(/^\s*(?:#{1,6}\s+|>\s*|(?:[-+*]|\d+[.)])\s+)/gm);
   replace(/[`*_~]/g);
-  replace(/\bFIT\b/g, "Fashion Institute of Technology");
+  // How names are read aloud: words, not spelled-out letters, except NYPL.
+  if (/[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/u.test(original)) {
+    replace(/\bFIT\b/gi, "えふあいちー");
+    replace(/\bMUJI\b/gi, "むじ");
+    replace(/\bNYPL\b/gi, "エヌワイピーエル");
+  } else {
+    replace(/\bFIT\b/g, "Fashion Institute of Technology");
+    replace(/\bMUJI\b/g, "Muji");
+    replace(/\bNYPL\b/g, "N Y P L");
+  }
   replace(/\s+/g, " ");
 
   const boundaries = [...sentences.segment(text)].map(({ index, segment }) => index + segment.trimEnd().length);
