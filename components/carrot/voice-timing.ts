@@ -54,6 +54,7 @@ export function speechChunks(original: string): SpeechChunk[] {
     replace(/\bFIT\b/gi, "えふあいちー");
     replace(/\bMUJI\b/gi, "むじ");
     replace(/\bNYPL\b/gi, "エヌワイピーエル");
+    replace(/\bAI\b/g, "えいあい");
   } else {
     replace(/\bFIT\b/g, "Fashion Institute of Technology");
     replace(/\bMUJI\b/g, "Muji");
