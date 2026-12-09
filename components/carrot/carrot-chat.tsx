@@ -24,13 +24,14 @@ import { sprites, spritePath } from "./sprites";
 import { useFurColor } from "./use-fur-color";
 import styles from "./carrot.module.css";
 import { newGame, outcome, playMove, winningLine, type GameState } from "./tic-tac-toe";
+import { Arcade, ArcadeMenu, gameIds, type ArcadeGame } from "./arcade";
 
 const projectPaths = new RegExp(
   `(?<!\\S)(${Object.keys(approvedProjectLinks).join("|")})(?=[\\s.,!?]|$)`,
   "g",
 );
 const motionEase = [0.22, 1, 0.36, 1] as const;
-type ChatMessage = ConversationMessage & { id: number; tools?: ToolEntry[]; projectMenu?: true; game?: GameState };
+type ChatMessage = ConversationMessage & { id: number; tools?: ToolEntry[]; projectMenu?: true; game?: GameState; arcade?: true; arcadeGame?: ArcadeGame };
 const thinkingPhrases = ["council", "harvesting", "nibbling", "overclocking"] as const;
 const resizeEdges = ["n", "s", "e", "w", "ne", "nw", "se", "sw"] as const;
 type WindowBox = { x: number; y: number; width: number; height: number };
@@ -152,6 +153,8 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
   const [streamingId, setStreamingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const latestGame = messages.findLast(message => message.game);
+  const latestArcade = messages.findLast(message => message.arcade);
+  const arcadeActive = latestArcade?.id === messages.at(-1)?.id;
   const thinking = status === "waiting";
   const voice = useCarrotVoice();
 
@@ -373,6 +376,12 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
     ));
   }
 
+  function selectArcade(id: number, game: ArcadeGame | undefined) {
+    setMessages(current => current.map(message => message.id === id
+      ? { ...message, arcadeGame: game, game: game === "tic" ? newGame() : undefined }
+      : message));
+  }
+
   async function send(value: string) {
     const question = value.trim().slice(0, chatLimits.userCharacters);
     if (!question || pending.current || guideTimer.current !== undefined) return;
@@ -382,14 +391,20 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
     setError(null);
     voice.stop();
 
-    const gameRequest = /^(?:let['’]?s play(?: a game)?|play(?: a game| tic[- ]?tac[- ]?toe)?|tic[- ]?tac[- ]?toe|ゲーム(?:を)?しよう|ゲーム(?:で)?遊ぼう|三目並べ(?:しよう|をしよう|で遊ぼう)?|マルバツゲーム(?:しよう)?)[.!?。！？]*$/i;
-    if (question === t("game.suggestion") || gameRequest.test(question)) {
+    const gameRequest = /^(?:let['’]?s play(?: a game)?|play a game|ゲーム(?:を)?しよう|ゲーム(?:で)?遊ぼう)[.!?。！？\s👾]*$/iu;
+    const directTic = /^(?:let['’]?s play tic[- ]?tac[- ]?toe|play tic[- ]?tac[- ]?toe|tic[- ]?tac[- ]?toe|三目並べ(?:しよう|をしよう|で遊ぼう)?|マルバツゲーム(?:しよう)?)[.!?。！？]*$/i;
+    if (question === t("game.suggestion") || gameRequest.test(question) || directTic.test(question)) {
       setActiveMenu(null);
-      const reply: ChatMessage = { id: nextId.current++, role: "assistant", content: t("game.intro"), game: newGame() };
+      const tic = directTic.test(question);
+      const reply: ChatMessage = { id: nextId.current++, role: "assistant", content: t("game.menu"), arcade: true, arcadeGame: tic ? "tic" : undefined, game: tic ? newGame() : undefined };
       setMessages(current => [...current.map(message => message.game ? { ...message, game: { ...message.game, closed: true } } : message), user, reply].slice(-24));
       return;
     }
-    if (latestGame?.game && !latestGame.game.closed && !outcome(latestGame.game.board)) {
+    if (arcadeActive && latestArcade && !latestArcade.arcadeGame && /^[1-6]$/.test(question.normalize("NFKC"))) {
+      selectArcade(latestArcade.id, gameIds[Number(question.normalize("NFKC"))-1]);
+      return;
+    }
+    if (latestGame?.game && !latestGame.game.closed && !outcome(latestGame.game.board) && (!latestGame.arcade || arcadeActive)) {
       if (/^[1-9]$/.test(question.normalize("NFKC"))) {
         updateGame(latestGame.id, game => playMove(game, Number(question.normalize("NFKC")) - 1));
         return;
@@ -566,7 +581,7 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
                   </div>
                 </>
               ) : (
-                messages.map(({ id, role, content, tools, projectMenu: hasProjectMenu, game }) => (
+                messages.map(({ id, role, content, tools, projectMenu: hasProjectMenu, game, arcade, arcadeGame }) => (
                   <div key={id} className={styles.message} data-role={role}>
                     <span className={styles.messagePrefix} aria-label={role === "assistant" ? t("labels.assistant") : t("labels.visitor")}>
                       {role === "assistant" ? "carrot ~" : "❯"}
@@ -574,9 +589,9 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
                     <div className={styles.messageText}>
                       {!!tools?.length && <ToolLog entries={tools} reduced={reduced} ready={id !== streamingId} onGuide={startGuide} />}
                       {role === "assistant" ? (
-                        <Reply text={game ? t("game.intro") : content} highlight={voice.highlight?.id === id ? voice.highlight : null} localized={hasProjectMenu} />
+                        <Reply text={game ? t("game.intro") : arcade ? t("game.menu") : content} highlight={voice.highlight?.id === id ? voice.highlight : null} localized={hasProjectMenu} />
                       ) : content}
-                      {role === "assistant" && !game && content.trim() && id !== streamingId && (
+                      {role === "assistant" && !game && !arcade && content.trim() && id !== streamingId && (
                         <button
                           className={styles.listen}
                           type="button"
@@ -591,6 +606,8 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
                             : voice.failed === id ? "↻" : "◖))"}
                         </button>
                       )}
+                      {arcade && !arcadeGame && <ArcadeMenu disabled={!arcadeActive || latestArcade?.id !== id || status !== "idle"} onSelect={choice => selectArcade(id, choice)} />}
+                      {arcade && arcadeGame && arcadeGame !== "tic" && <Arcade key={arcadeGame} game={arcadeGame} active={open && arcadeActive && latestArcade?.id === id && status === "idle"} onExit={() => selectArcade(id, undefined)} />}
                       {game && (
                         <div className={styles.ticTacToe}>
                           <div className={styles.gameTitle}>{t("game.title")}</div>
@@ -599,17 +616,17 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
                               <button key={index} type="button" data-mark={mark ?? undefined}
                                 data-winning={winningLine(game.board).includes(index) || undefined}
                                 aria-label={t("game.cell", { number: index + 1, mark: mark ?? t("game.empty") })}
-                                disabled={status !== "idle" || latestGame?.id !== id || game.closed || !!outcome(game.board) || mark !== null}
+                                disabled={status !== "idle" || latestGame?.id !== id || (arcade && !arcadeActive) || game.closed || !!outcome(game.board) || mark !== null}
                                 onClick={() => updateGame(id, current => playMove(current, index))}>
                                 {mark ?? index + 1}
                               </button>
                             ))}
                           </div>
                           <div className={styles.gameStatus} role="status">{t(game.closed ? "game.closed" : outcome(game.board) === "X" ? "game.win" : outcome(game.board) === "O" ? "game.lose" : outcome(game.board) === "draw" ? "game.draw" : "game.turn")}</div>
-                          {latestGame?.id === id && (
+                          {latestGame?.id === id && (!arcade || arcadeActive) && (
                             <div className={styles.gameActions}>
                               <button type="button" disabled={status !== "idle"} onClick={() => updateGame(id, () => newGame())}>{t("game.replay")}</button>
-                              {!game.closed && <button type="button" onClick={() => { updateGame(id, current => ({ ...current, closed: true })); promptInput.current?.focus({ preventScroll: true }); }}>{t("game.exit")}</button>}
+                              {arcade ? <button type="button" onClick={() => selectArcade(id, undefined)}>{t("game.back")}</button> : !game.closed && <button type="button" onClick={() => { updateGame(id, current => ({ ...current, closed: true })); promptInput.current?.focus({ preventScroll: true }); }}>{t("game.exit")}</button>}
                             </div>
                           )}
                         </div>
