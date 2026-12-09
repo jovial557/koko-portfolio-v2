@@ -5,8 +5,9 @@
 
 import type { ConversationMessage } from "@/lib/carrot/chat-contract";
 import type { GameState } from "./tic-tac-toe";
+import type { ArcadeGame } from "./arcade";
 
-export type SessionMessage = ConversationMessage & { id: number; tools?: unknown[]; projectMenu?: true; game?: GameState };
+export type SessionMessage = ConversationMessage & { id: number; tools?: unknown[]; projectMenu?: true; game?: GameState; arcade?: true; arcadeGame?: ArcadeGame };
 export type CarrotSession = {
   version: number;
   open: boolean;
