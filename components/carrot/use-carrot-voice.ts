@@ -20,14 +20,41 @@ async function readClip(response: Response): Promise<Clip> {
   return { blob: new Blob([Uint8Array.from(atob(audio_base64), (char) => char.charCodeAt(0))], { type: "audio/mpeg" }), alignment };
 }
 
+// The Japanese voice clips come back quieter than the English ones, and an
+// <audio> element cannot go above full volume, so Japanese is boosted through
+// a gain stage with a compressor that keeps loud peaks from clipping.
+const japaneseGain = 2.2;
+let boostContext: AudioContext | undefined;
+
+function boost(audio: HTMLAudioElement) {
+  try {
+    boostContext ??= new AudioContext();
+    void boostContext.resume();
+    const source = boostContext.createMediaElementSource(audio);
+    const gain = boostContext.createGain();
+    gain.gain.value = japaneseGain;
+    const limiter = boostContext.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.15;
+    source.connect(gain).connect(limiter).connect(boostContext.destination);
+  } catch {
+    // Without Web Audio the clip simply plays at normal level.
+  }
+}
+
 async function playClip(
   blob: Blob,
+  language: "ja" | "en",
   signal: AbortSignal,
   words: TimedWord[],
   highlight: (word: TextRange | null) => void,
 ) {
   const url = URL.createObjectURL(blob);
   const audio = new Audio(url);
+  if (language === "ja") boost(audio);
   let cancel: (() => void) | undefined;
   let frame = 0;
   let previous: TextRange | null = null;
@@ -143,7 +170,7 @@ export function useCarrotVoice() {
         }
         setLoading(false);
         try {
-          await playClip(clip.blob, signal, timedWords(chunk, clip.alignment), (word) => {
+          await playClip(clip.blob, language, signal, timedWords(chunk, clip.alignment), (word) => {
             if (request.current?.controller === controller) setHighlight(word && { ...word, id });
           });
         } catch (error) {
