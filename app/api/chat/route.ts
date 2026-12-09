@@ -121,11 +121,17 @@ export async function POST(request: Request) {
   }
 
   try {
+    const latestQuestion = messages[messages.length - 1].content;
+    // Use the actual question as well as the UI locale, so stale or missing
+    // locale information cannot turn a Japanese question into an English reply.
+    const japaneseQuestion = /[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/u.test(latestQuestion);
+    const replyInJapanese = japaneseQuestion || japanese;
+    const replyLanguage = replyInJapanese
+      ? "回答言語は日本語です。英語で書かれた作品情報や過去の会話、ツールの結果も、日本語で自然に説明してください。回答の本文は最初から最後まで日本語で書いてください。作品名などの固有名詞は原語でも構いません。利用者が明示的に英語での回答を求めた場合のみ英語で回答してください。"
+      : "Reply in natural English unless the visitor explicitly requests another language.";
     const result = streamText({
       model: carrotModel.id,
-      system: japanese
-        ? `${carrotInstructions}\n\nThe visitor is viewing the portfolio in Japanese. Reply in natural, friendly Japanese (日本語), including follow-ups, unless they explicitly ask for another language.`
-        : carrotInstructions,
+      system: `${replyLanguage}\n\n${carrotInstructions}\n\n${replyLanguage}`,
       messages,
       tools: portfolioTools,
       stopWhen: isStepCount(2),
