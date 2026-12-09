@@ -1,5 +1,5 @@
 import type { Locale } from "@/i18n/routing";
-import { randomScrambleCharacter, runScramble } from "./text-scramble";
+import { randomScrambleCharacter } from "./text-scramble";
 
 const textSelector = "[data-locale-text]";
 const highlightName = "locale-scramble";
@@ -8,12 +8,13 @@ const progressiveSteps = 18;
 // Intro language switch: paragraphs resolve one after another, word by word.
 // The title scrambles alongside the first paragraph.
 const sweepOrder = ["intro-first", "intro-second", "intro-third"];
-const sweepDelay = 160;
-const wordScramble = 95;
+const sweepDelay = 0;
+const wordScramble = 32;
 
 const transitionKey = "koko-locale-transition";
 let pendingFrame = 0;
 let stopActiveScramble: (() => void) | undefined;
+let pendingTransition: LocaleTransition | undefined;
 let checkedTransition = false;
 
 type LocaleTransition = {
@@ -32,10 +33,16 @@ export function queueLocaleScramble(locale: Locale, pathname: string) {
   } catch {
     // The in-document transition also works without storage.
   }
+  pendingTransition = transition;
   scheduleLocaleScramble(transition, false);
 }
 
 export function resumeLocaleScramble(locale: Locale) {
+  // Layout effects run after the new route DOM is committed, before it paints.
+  if (pendingTransition?.locale === locale && pendingTransition.pathname === location.pathname) {
+    scheduleLocaleScramble(pendingTransition, false);
+    return;
+  }
   if (checkedTransition) return;
   checkedTransition = true;
   try {
@@ -68,6 +75,7 @@ function scheduleLocaleScramble({ locale, pathname, x, y, expires }: LocaleTrans
         } catch {
           // Storage is only needed if the router loads a fresh document.
         }
+        pendingTransition = undefined;
         stopActiveScramble = scrambleLocalizedText(locale, pathname);
         return;
       }
@@ -75,7 +83,7 @@ function scheduleLocaleScramble({ locale, pathname, x, y, expires }: LocaleTrans
     if (Date.now() < expires) pendingFrame = requestAnimationFrame(waitForPage);
   }
 
-  pendingFrame = requestAnimationFrame(waitForPage);
+  waitForPage();
 }
 
 type Glyph = {
@@ -254,10 +262,12 @@ function scrambleLocalizedText(locale: Locale, pathname: string) {
       const word = Math.floor((elapsed - startAt) / wordScramble);
       if (word >= wordCount) continue;
       active = true;
-      if (word < 0) continue;
-      // Mask only this word in the incoming layout. All other words, punctuation,
-      // inline media, and line breaks remain exactly as rendered by React.
-      for (const glyph of glyphs) if (glyph.word === word) paint(glyph, true);
+      // Never flash the finished translation: hide every not-yet-revealed word,
+      // scramble only the current word, then reveal its real glyphs in place.
+      for (const glyph of glyphs) {
+        if (glyph.word > word) paint(glyph, false);
+        else if (glyph.word === word) paint(glyph, true);
+      }
     }
 
     overlay.replaceChildren(fragment);
@@ -267,14 +277,17 @@ function scrambleLocalizedText(locale: Locale, pathname: string) {
 
   const begin = performance.now();
   render(0, 0);
-  const stop = runScramble((resolved) => {
-    if (location.pathname === pathname && render(resolved, performance.now() - begin)) return true;
-    cleanup();
-    return false;
-  });
+  let frame = 0;
+  function tick(now: number) {
+    const elapsed = now - begin;
+    if (location.pathname === pathname && render(Math.floor(elapsed / 90), elapsed)) {
+      frame = requestAnimationFrame(tick);
+    } else cleanup();
+  }
+  frame = requestAnimationFrame(tick);
 
   function cleanup() {
-    stop();
+    cancelAnimationFrame(frame);
     reduced.removeEventListener("change", cleanup);
     highlights?.delete(highlightName);
     overlay.remove();
