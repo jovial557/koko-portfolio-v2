@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { portfolioSections, projectRegistry, projectMessageKey, resumeUrl, type ProjectId } from "@/lib/carrot/project-links";
 import type { ToolEntry } from "@/lib/carrot/tool-contract";
 import styles from "./carrot.module.css";
@@ -56,6 +56,8 @@ export function ToolLog({ entries, reduced, ready, onGuide }: {
 }) {
   const t = useTranslations("carrot.tools");
   const projects = useTranslations("home.projects");
+  // The function-call label is English code; in Japanese it only gets in the way.
+  const showCommand = useLocale() !== "ja";
 
   function reveal(elementId: string) {
     document.getElementById(elementId)?.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "center" });
@@ -67,7 +69,7 @@ export function ToolLog({ entries, reduced, ready, onGuide }: {
         const { command, status, action } = describe(entry, t, projects);
         return (
           <li key={entry.id}>
-            <code>{command}</code>
+            {showCommand && <code>{command}</code>}
             <div data-locale-text>{("rejected" in entry || ("result" in entry && entry.result.name === "showContact")) ? "·" : "✓"} {status}</div>
             {ready && action && ("href" in action ? (
               <a data-locale-text href={action.href} target="_blank" rel="noopener noreferrer">{action.label} ↗</a>
