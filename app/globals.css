@@ -131,7 +131,7 @@ html {
 
 .theme-bulb {
   position: absolute;
-  top: -48px;
+  top: -26px;
   left: 50%;
   margin-left: -22px;
   overflow: visible;
@@ -139,30 +139,49 @@ html {
 }
 
 .theme-bulb-cord {
-  stroke: currentColor;
-  stroke-width: 1.5;
+  stroke: #141414;
+  stroke-width: 1.2;
+  transition: stroke 450ms cubic-bezier(0.19, 1, 0.22, 1);
 }
 
 .theme-bulb-socket {
-  fill: currentColor;
+  fill: #141414;
+  transition: fill 450ms cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.theme-bulb-glow {
+  filter: drop-shadow(0 0 7px #ffd95a) drop-shadow(0 0 16px #ffd95a);
+  transition: filter 450ms cubic-bezier(0.19, 1, 0.22, 1);
 }
 
 .theme-bulb-glass {
-  fill: #ffc83d;
-  filter: drop-shadow(0 0 7px rgb(255 200 61 / 0.75));
-  transition: fill 200ms ease, filter 200ms ease;
+  fill: #ffd95a;
+  stroke: #ffd95a;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  transition: fill 450ms cubic-bezier(0.19, 1, 0.22, 1), stroke 450ms cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+:root[data-theme="dark"] .theme-bulb-cord {
+  stroke: #f2f0eb;
+}
+
+:root[data-theme="dark"] .theme-bulb-socket {
+  fill: #f2f0eb;
+}
+
+:root[data-theme="dark"] .theme-bulb-glow {
+  filter: none;
 }
 
 :root[data-theme="dark"] .theme-bulb-glass {
-  fill: #3a3a3a;
-  stroke: var(--muted);
-  stroke-width: 1.5;
-  filter: none;
+  fill: transparent;
+  stroke: #f2f0eb;
 }
 
 .theme-bulb-sway {
   transform-box: view-box;
-  transform-origin: 22px 0;
+  transform-origin: 22px 2px;
 }
 
 .theme-bulb-pull {

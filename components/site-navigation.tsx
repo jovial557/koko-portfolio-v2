@@ -111,12 +111,17 @@ function toggleTheme() {
 // A hanging bulb: the cord and bulb sit in one group so a click can pull them down and let them spring back.
 function ThemeBulb({ pulls }: { pulls: number }) {
   return (
-    <svg className="theme-bulb" viewBox="0 0 44 120" width="44" height="120" aria-hidden="true" focusable="false">
+    <svg className="theme-bulb" viewBox="0 0 44 78" width="44" height="78" aria-hidden="true" focusable="false">
       <g className="theme-bulb-sway">
         <g key={pulls} className={pulls > 0 ? "theme-bulb-pull" : undefined}>
-          <line className="theme-bulb-cord" x1="22" y1="-80" x2="22" y2="60" />
-          <rect className="theme-bulb-socket" x="17.5" y="58" width="9" height="12" rx="1.5" />
-          <circle className="theme-bulb-glass" cx="22" cy="82" r="11" />
+          <line className="theme-bulb-cord" x1="22" y1="-80" x2="22" y2="34" />
+          <path className="theme-bulb-socket" d="M18 32 L26 32 L27 42 L17 42 Z" />
+          <g className="theme-bulb-glow">
+            <path
+              className="theme-bulb-glass"
+              d="M17.5 42 L26.5 42 L26.5 46 C33 50, 35 56, 35 61 C35 69, 29 73, 22 73 C15 73, 9 69, 9 61 C9 56, 11 50, 17.5 46 Z"
+            />
+          </g>
         </g>
       </g>
     </svg>
