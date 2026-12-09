@@ -4,8 +4,9 @@
 // latest chat is published here and whichever Carrot is on screen picks it up.
 
 import type { ConversationMessage } from "@/lib/carrot/chat-contract";
+import type { GameState } from "./tic-tac-toe";
 
-export type SessionMessage = ConversationMessage & { id: number; tools?: unknown[]; projectMenu?: true };
+export type SessionMessage = ConversationMessage & { id: number; tools?: unknown[]; projectMenu?: true; game?: GameState };
 export type CarrotSession = {
   version: number;
   open: boolean;
