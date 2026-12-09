@@ -5,6 +5,10 @@ const textSelector = "[data-locale-text]";
 const highlightName = "locale-scramble";
 const progressiveWindow = 10;
 const progressiveSteps = 18;
+// Headings and labels resolve within about this long, however many letters.
+const resolveBudget = 400;
+const minStep = 16;
+const maxStep = 40;
 
 const transitionKey = "koko-locale-transition";
 let pendingFrame = 0;
@@ -238,12 +242,15 @@ function scrambleLocalizedText(locale: Locale, pathname: string) {
     return active;
   }
 
+  // The longest string decides the pace, so short ones finish together with it.
+  const steps = Math.max(1, ...targets.map(({ glyphs, stride }) => Math.ceil(glyphs.length / stride)));
+  const step = Math.min(maxStep, Math.max(minStep, resolveBudget / steps));
   const begin = performance.now();
   render(0);
   let frame = 0;
   function tick(now: number) {
     const elapsed = now - begin;
-    if (location.pathname === pathname && render(Math.floor(elapsed / 90))) {
+    if (location.pathname === pathname && render(Math.floor(elapsed / step))) {
       frame = requestAnimationFrame(tick);
     } else cleanup();
   }

@@ -279,10 +279,10 @@ export type ParagraphPlan = {
 
 export type Plan = { paragraphs: ParagraphPlan[]; duration: number; life: number };
 
-// A fast front: the whole intro sweeps in about 1.7 s, a few words wide.
-const sweepDuration = 1700;
-const minLife = 70;
-const maxLife = 150;
+// A fast front: the whole intro sweeps in about 1 s, a few words wide.
+const sweepDuration = 1000;
+const minLife = 50;
+const maxLife = 100;
 export const scrambleQuantum = 34;
 
 export function planTransition(pairs: Array<{ from: Prepared; to: Prepared }>): Plan {
