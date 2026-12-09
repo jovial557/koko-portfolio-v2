@@ -455,6 +455,7 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
       const reply = await streamReply(
         recentContext(completed.current, question),
         request.controller.signal,
+        locale === "ja" ? "ja" : "en",
         (text, tools) => {
           if (pending.current !== request) return;
           setStatus("streaming");

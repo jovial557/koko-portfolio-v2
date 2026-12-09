@@ -4,7 +4,7 @@ import { isToolName, readToolResult, type ToolEntry, type ToolName } from "@/lib
 
 const transport = new DefaultChatTransport({
   api: "/api/chat",
-  prepareSendMessagesRequest: ({ body }) => ({ body: { messages: body?.messages } }),
+  prepareSendMessagesRequest: ({ body }) => ({ body: { messages: body?.messages, locale: body?.locale } }),
 });
 
 type ReplyErrorCode = keyof typeof chatErrors;
@@ -28,6 +28,7 @@ export function replyErrorMessage(error: unknown): ReplyErrorCode {
 export async function streamReply(
   messages: ConversationMessage[],
   signal: AbortSignal,
+  locale: "en" | "ja",
   onUpdate: (text: string, tools: ToolEntry[]) => void,
 ) {
   const stream = await transport.sendMessages({
@@ -35,7 +36,7 @@ export async function streamReply(
     chatId: "carrot",
     messageId: undefined,
     messages: [] as UIMessage[],
-    body: { messages },
+    body: { messages, locale },
     abortSignal: signal,
   });
 
