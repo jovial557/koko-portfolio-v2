@@ -33,7 +33,8 @@ async function readText(request: Request) {
     const parsed: unknown = JSON.parse(body + decoder.decode());
     if (!parsed || typeof parsed !== "object" || !("text" in parsed) || typeof parsed.text !== "string") return null;
     const text = parsed.text.trim();
-    return text && parsed.text.length <= maxTextLength ? text : null;
+    const language = "language" in parsed && (parsed.language === "ja" || parsed.language === "en") ? parsed.language : /[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/u.test(text) ? "ja" : "en";
+    return text && parsed.text.length <= maxTextLength ? { text, language } : null;
   } catch {
     return null;
   } finally {
@@ -49,8 +50,9 @@ export async function POST(request: Request) {
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return failure(415);
   if (Number(request.headers.get("content-length")) > maxBodyBytes) return failure(413);
 
-  const text = await readText(request);
-  if (!text) return failure(400);
+  const input = await readText(request);
+  if (!input) return failure(400);
+  const { text, language } = input;
 
   if (process.env.NODE_ENV !== "development" || process.env.VERCEL === "1") {
     if (process.env.VERCEL !== "1" || process.env.CARROT_VOICE_WAF_RATE_LIMIT_ENABLED !== "true") return failure(503);
@@ -68,7 +70,7 @@ export async function POST(request: Request) {
     const response = await fetch(upstreamUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: portfolioOrigin },
-      body: JSON.stringify({ text, withTimestamps: true }),
+      body: JSON.stringify({ text, language, withTimestamps: true }),
       redirect: "error",
       cache: "no-store",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
