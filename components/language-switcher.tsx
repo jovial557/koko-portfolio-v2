@@ -9,6 +9,12 @@ import styles from "./language-switcher.module.css";
 
 const preferenceKey = "koko-language";
 
+// "/" is rewritten to "/en" on the server and the CDN does not serve the RSC
+// payload for that rewrite, so client navigations target the real route.
+function clientPath(path: string) {
+  return path === "/" ? "/en" : `/en${path}`;
+}
+
 export function useLocaleNavigation(locale: Locale) {
   const router = useRouter();
   const pathname = usePathname();
@@ -17,6 +23,12 @@ export function useLocaleNavigation(locale: Locale) {
     const root = document.documentElement;
     root.lang = locale;
     resumeLocaleScramble(locale);
+    if (locale === "en" && /^\/en(?:\/|$)/.test(location.pathname)) {
+      // The switcher navigates to /en/... because the CDN answers client
+      // (RSC) requests for the rewritten "/" with HTML, which forces a full page
+      // load. Show the public URL once the soft navigation has committed.
+      window.history.replaceState(null, "", localizedPath(pathname, "en") + location.search + location.hash);
+    }
     if (!root.dataset.languageRestored) {
       root.dataset.languageRestored = "true";
       try {
@@ -59,7 +71,7 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
     if (next === locale && !requested.current) return;
     const returning = next === locale;
     const target = localizedPath(pathname, next);
-    const destination = target + location.search + location.hash;
+    const destination = (next === "en" ? clientPath(target) : target) + location.search + location.hash;
     requested.current = next;
     try {
       localStorage.setItem(preferenceKey, next);
