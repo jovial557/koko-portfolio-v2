@@ -175,6 +175,20 @@
         "cream": "Cream",
         "chocolate": "Chocolate"
       }
+    },
+    "game": {
+      "suggestion": "Let's play a game!",
+      "intro": "Tic-tac-toe? You're X, I'm O. Pick a square or type a number from 1–9!",
+      "title": "TIC TAC TOE",
+      "turn": "Your turn · X",
+      "win": "You win! Well played.",
+      "lose": "Carrot wins! 🥕",
+      "draw": "It's a draw!",
+      "closed": "Game ended.",
+      "replay": "[ Play again ]",
+      "exit": "[ Back to chat ]",
+      "cell": "Square {number}: {mark}",
+      "empty": "empty"
     }
   }
 }
