@@ -100,8 +100,12 @@ export async function POST(request: Request) {
   }
 
   let messages: ConversationMessage[] | null;
+  let japanese = false;
   try {
-    messages = parseMessages(await readBody(request));
+    const body = await readBody(request);
+    messages = parseMessages(body);
+    // The language the visitor is viewing the portfolio in.
+    japanese = !!body && typeof body === "object" && "locale" in body && body.locale === "ja";
   } catch (error) {
     return errorResponse(chatErrors.invalid, error instanceof RangeError ? 413 : 400);
   }
@@ -119,7 +123,9 @@ export async function POST(request: Request) {
   try {
     const result = streamText({
       model: carrotModel.id,
-      system: carrotInstructions,
+      system: japanese
+        ? `${carrotInstructions}\n\nThe visitor is viewing the portfolio in Japanese. Reply in natural, friendly Japanese (日本語), including follow-ups, unless they explicitly ask for another language.`
+        : carrotInstructions,
       messages,
       tools: portfolioTools,
       stopWhen: isStepCount(2),
