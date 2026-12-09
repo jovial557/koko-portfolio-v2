@@ -38,10 +38,7 @@ type LocaleTransition = {
 
 export function queueLocaleScramble(locale: Locale, pathname: string) {
   checkedTransition = true;
-  const source = !matchMedia("(prefers-reduced-motion: reduce)").matches
-    ? snapshotIntro(locale === "ja" ? "en" : "ja")
-    : undefined;
-  const transition = { locale, pathname, x: scrollX, y: scrollY, expires: Date.now() + 10000, source };
+  const transition = { locale, pathname, x: scrollX, y: scrollY, expires: Date.now() + 10000 };
   try {
     sessionStorage.setItem(transitionKey, JSON.stringify(transition));
   } catch {
@@ -67,7 +64,7 @@ export function resumeLocaleScramble(locale: Locale) {
   }
 }
 
-function scheduleLocaleScramble({ locale, pathname, x, y, expires, source }: LocaleTransition, restoreScroll: boolean) {
+function scheduleLocaleScramble({ locale, pathname, x, y, expires }: LocaleTransition, restoreScroll: boolean) {
   cancelAnimationFrame(pendingFrame);
   stopActiveScramble?.();
   stopActiveScramble = undefined;
@@ -83,7 +80,7 @@ function scheduleLocaleScramble({ locale, pathname, x, y, expires, source }: Loc
         } catch {
           // Storage is only needed if the router loads a fresh document.
         }
-        stopActiveScramble = scrambleLocalizedText(locale, pathname, source);
+        stopActiveScramble = scrambleLocalizedText(locale, pathname);
         return;
       }
     }
@@ -132,51 +129,6 @@ function glyphRange(node: Text, start: number, end: number) {
   return range;
 }
 
-function* sourceWords(text: string, segmenter?: Intl.Segmenter) {
-  if (!segmenter) {
-    for (const match of text.matchAll(/\S+/g)) yield { segment: match[0], index: match.index };
-    return;
-  }
-  for (const { segment, index } of segmenter.segment(text)) {
-    if (segment.trim()) yield { segment, index };
-  }
-}
-
-function snapshotIntro(from: Locale) {
-  const source: Record<string, SourceWord[]> = {};
-  // Japanese has no spaces, so split the outgoing text with a word segmenter.
-  const segmenter = typeof Intl.Segmenter === "function"
-    ? new Intl.Segmenter(from, { granularity: "word" })
-    : undefined;
-  for (const element of document.querySelectorAll<HTMLElement>(`main[lang="${from}"] [data-locale-text^="intro-"]`)) {
-    const key = element.dataset.localeText;
-    const bounds = element.getBoundingClientRect();
-    if (!key || !bounds.width) continue;
-
-    const words: SourceWord[] = [];
-    for (const node of textNodes(element)) {
-      const parent = node.parentElement;
-      if (!parent) continue;
-      const style = getComputedStyle(parent);
-      for (const { segment: word, index } of sourceWords(node.data, segmenter)) {
-        const rect = glyphRange(node, index, index + word.length).getBoundingClientRect();
-        if (!rect.width || !rect.height) continue;
-        words.push({
-          text: word,
-          left: rect.left - bounds.left,
-          top: rect.top - bounds.top,
-          width: rect.width,
-          height: rect.height,
-          font: `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`,
-          color: style.color,
-        });
-      }
-    }
-    if (words.length) source[key] = words;
-  }
-  return source;
-}
-
 function readText(locale: Locale, source?: Record<string, SourceWord[]>) {
   const graphemes = typeof Intl.Segmenter === "function"
     ? new Intl.Segmenter(locale, { granularity: "grapheme" })
@@ -187,6 +139,11 @@ function readText(locale: Locale, source?: Record<string, SourceWord[]>) {
   const targets = [];
   for (const element of document.querySelectorAll<HTMLElement>(textSelector)) {
     if (!element.getClientRects().length) continue;
+    // Rich introductory copy contains inline illustrations and different line wraps
+    // in each locale. Never paint outgoing glyphs over its new layout.
+    if (element.matches('p[data-locale-text^="intro-"]')) continue;
+    const main = element.closest('main[lang]');
+    if (main && main.getAttribute('lang') !== locale) continue;
     const original = source?.[element.dataset.localeText ?? ""];
     const glyphs: Glyph[] = [];
     let wordCount = 0;
