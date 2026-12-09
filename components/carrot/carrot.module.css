@@ -524,3 +524,26 @@
 .gameActions button { color: var(--terminal-secondary); text-align: left; font: inherit; font-size: .82em; }
 .gameActions button:enabled { cursor: pointer; }
 .gameActions button:enabled:hover { color: var(--terminal-accent); }
+
+.arcadeMenu { display:grid; gap:4px; margin-block:8px; justify-items:start; }
+.arcadeMenu button { text-align:left; padding:3px 0; font:inherit; }
+.arcadeMenu button span { color:var(--terminal-accent); }
+.arcadeMenu button:enabled,.arcadeLink,.arcadeControls button:enabled { cursor:pointer; }
+.arcadeMenu button:enabled:hover,.arcadeLink:hover,.arcadeControls button:enabled:hover { color:var(--terminal-accent); }
+.arcadePanel { display:grid; gap:8px; min-width:0; margin-block:6px; white-space:normal; }
+.arcadeField { border:0; padding:0; margin:0; min-width:0; }
+.arcadeLink { color:var(--terminal-secondary); font:inherit; text-align:left; justify-self:start; }
+.arcadeControls { display:flex; flex-wrap:wrap; gap:5px; }
+.arcadeControls button,.letterGrid button,.memoryGrid button { border:1px solid var(--terminal-border); border-radius:3px; padding:5px; font:inherit; }
+.arcadeControls button:disabled,.letterGrid button:disabled { opacity:.5; }
+.arcadePanel button:focus-visible,.arcadeMenu button:focus-visible,.arcadePanel:focus-visible { outline:2px solid var(--terminal-accent); outline-offset:2px; }
+.snakeGrid { width:min(100%,220px); display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:1px; background:var(--terminal-border); padding:1px; }
+.snakeGrid span { aspect-ratio:1; background:#242424; display:grid; place-items:center; font-size:12px; line-height:1; }
+.snakeGrid span[data-kind="body"] { background:#8ebd78; }
+.snakeGrid span[data-kind="head"] { background:#536e49; }
+.wordDisplay { font:inherit; color:var(--terminal-accent); font-size:18px; letter-spacing:1px; }
+.letterGrid { display:grid; width:min(100%,260px); grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
+.memoryGrid { display:grid; width:min(100%,220px); grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+.memoryGrid button { aspect-ratio:1; font-size:19px; color:var(--terminal-accent); }
+.memoryGrid button:enabled,.letterGrid button:enabled { cursor:pointer; }
+.memoryGrid button:enabled:hover,.letterGrid button:enabled:hover { border-color:var(--terminal-accent); }
