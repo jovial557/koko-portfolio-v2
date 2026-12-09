@@ -1,16 +1,21 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { chatLimits, type ConversationMessage } from "@/lib/carrot/chat-contract";
+import type { Locale } from "@/i18n/routing";
+import { localeRequestEvent, switchLocale } from "../language-switcher";
 import { approvedProjectLinks, isApprovedProjectPath, projectMessageKey, type ProjectId } from "@/lib/carrot/project-links";
 import { prepareProjectGuide, type ToolEntry } from "@/lib/carrot/tool-contract";
 import {
   isInvalidProjectSelection, projectMenu, projectMenuContext,
   projectMenuSuggestion, readProjectSelection,
 } from "./project-menu";
+import { carryCarrotSession, peekCarrotSession } from "./carrot-session";
+import { readLanguageRequest } from "./language-request";
 import { ToolLog } from "./tool-log";
 import { replyErrorMessage, streamReply } from "./stream-reply";
 import { useCarrotVoice } from "./use-carrot-voice";
@@ -119,6 +124,9 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
 }) {
   const t = useTranslations("carrot");
   const projects = useTranslations("home.projects");
+  const locale = useLocale() as Locale;
+  const router = useRouter();
+  const pathname = usePathname();
   const suggestions = [t("questions.recent"), t("questions.approach"), t("questions.guide")];
   const viewport = useRef<HTMLDivElement>(null);
   const terminal = useRef<HTMLElement>(null);
@@ -131,12 +139,13 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
   const promptInput = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
-  const nextId = useRef(0);
+  const [carried] = useState(peekCarrotSession);
+  const nextId = useRef(Math.max(-1, ...(carried?.messages.map(({ id }) => id) ?? [])) + 1);
   const pending = useRef<PendingReply | null>(null);
   const guideTimer = useRef<number | undefined>(undefined);
   const [activeMenu, setActiveMenu] = useState<number | null>(null);
-  const completed = useRef<ConversationMessage[]>([]);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const completed = useRef<ConversationMessage[]>(carried?.completed ?? []);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => (carried?.messages as ChatMessage[] | undefined) ?? []);
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState<"idle" | "waiting" | "streaming" | "guiding">("idle");
   const [streamingId, setStreamingId] = useState<number | null>(null);
@@ -202,8 +211,25 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
     };
   }, [anchor, expanded, open]);
 
+  // A chat carried across a language switch goes straight back to the prompt.
+  // This also runs when Next reveals a kept route: take the newest conversation.
+  const resuming = useRef(carried !== null);
+  const applied = useRef(carried?.version ?? 0);
   useEffect(() => {
-    if (open) closeButton.current?.focus({ preventScroll: true });
+    const next = peekCarrotSession();
+    if (!next || next.version <= applied.current) return;
+    applied.current = next.version;
+    resuming.current = true;
+    completed.current = [...next.completed];
+    nextId.current = Math.max(nextId.current, ...next.messages.map(({ id }) => id + 1));
+    setMessages(next.messages as ChatMessage[]);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    if (resuming.current) {
+      resuming.current = false;
+      promptInput.current?.focus({ preventScroll: true });
+    } else closeButton.current?.focus({ preventScroll: true });
   }, [open]);
 
   useEffect(() => {
@@ -353,6 +379,30 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
       const id = nextId.current++;
       setActiveMenu(id);
       addLocalReply(user, { id, role: "assistant", content: t("projects.intro"), projectMenu: true }, projectMenuContext);
+      promptInput.current?.focus({ preventScroll: true });
+      return;
+    }
+
+    const language = readLanguageRequest(question, locale);
+    if (language) {
+      const already = language === locale;
+      const reply: ChatMessage = {
+        id: nextId.current++, role: "assistant",
+        content: t(already ? (language === "ja" ? "language.alreadyJa" : "language.alreadyEn") : (language === "ja" ? "language.toJa" : "language.toEn")),
+      };
+      addLocalReply(user, reply, already
+        ? `The visitor asked for ${language === "ja" ? "Japanese" : "English"}; the portfolio was already in it.`
+        : `The visitor asked to switch the portfolio to ${language === "ja" ? "Japanese" : "English"} and it was switched.`);
+      if (!already) {
+        // The page loads under a new route, which mounts a new Carrot; carry the chat over.
+        carryCarrotSession({
+          open: true,
+          messages: [...messages, user, reply].slice(-24),
+          completed: [...completed.current],
+        });
+        window.dispatchEvent(new CustomEvent(localeRequestEvent, { detail: language }));
+        void switchLocale(router, locale, pathname, language);
+      }
       promptInput.current?.focus({ preventScroll: true });
       return;
     }

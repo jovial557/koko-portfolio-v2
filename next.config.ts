@@ -17,8 +17,10 @@ const nextConfig: NextConfig = {
         destination: "https://konatsukoko.com/:page",
         permanent: false,
       },
-      { source: "/en", destination: "/", permanent: false },
-      { source: "/en/:path+", destination: "/:path+", permanent: false },
+      // Client-side (RSC) navigations use /en directly so they stay soft
+      // navigations; only document requests are redirected to the public URL.
+      { source: "/en", missing: [{ type: "header", key: "rsc" }], destination: "/", permanent: false },
+      { source: "/en/:path+", missing: [{ type: "header", key: "rsc" }], destination: "/:path+", permanent: false },
     ];
   },
   experimental: {

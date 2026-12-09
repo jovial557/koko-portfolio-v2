@@ -113,6 +113,12 @@
       "clarify": "What did you mean by that?",
       "missing": "Carrot couldn’t find that project row."
     },
+    "language": {
+      "toJa": "Hopping over to Japanese! 🐰",
+      "toEn": "Switching the portfolio to English.",
+      "alreadyJa": "The portfolio is already in Japanese.",
+      "alreadyEn": "The portfolio is already in English."
+    },
     "labels": {
       "close": "Close chat",
       "minimize": "Minimize chat",

@@ -430,6 +430,65 @@ html {
   line-height: 1.4;
 }
 
+/*
+ * Intro language morph (components/intro-columns.tsx). While the paragraphs
+ * change language, each side of the morph front is a fragment that carries its
+ * own language's typography, independent of which route is committed. These
+ * values mirror .intro-columns above and its :root:lang(ja) override.
+ */
+/*
+ * The paragraph keeps its own strut, because a line made only of an inline-block
+ * (a nowrap phrase and its illustration) takes its height from it. The strut is
+ * pinned to a language by data-strut, never to the page's language: the old
+ * language until the front passes the middle, the new one after. That way the
+ * first frame matches the resting page and the route commit cannot move a line.
+ */
+:root .intro-columns p[data-strut="en"] {
+  font-family: var(--font-figtree), "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  font-size: 1.6875rem;
+  line-height: 1.35;
+}
+
+:root .intro-columns p[data-strut="ja"] {
+  font-family: var(--font-noto-sans-jp), "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+  line-height: 1.75;
+}
+
+.intro-columns p + p[data-morphing] {
+  transition: margin-top 400ms ease;
+}
+
+.intro-frag {
+  font-weight: 400;
+}
+
+:root .intro-columns .intro-frag[lang="en"] {
+  font-family: var(--font-figtree), "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  font-size: 1.6875rem;
+  line-height: 1.35;
+  line-break: auto;
+  overflow-wrap: anywhere;
+}
+
+:root .intro-columns .intro-frag[lang="ja"] {
+  font-family: var(--font-noto-sans-jp), "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+  line-height: 1.75;
+  line-break: strict;
+  overflow-wrap: break-word;
+}
+
+:root .intro-columns .intro-frag[lang="en"] .whitespace-nowrap {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+:root .intro-columns .intro-frag[lang="ja"] .whitespace-nowrap {
+  display: inline;
+  white-space: normal;
+}
+
 ::highlight(locale-scramble) {
   color: transparent;
 }

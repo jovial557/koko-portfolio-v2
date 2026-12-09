@@ -15,7 +15,7 @@
   "home": {
     "title": "はじめまして！",
     "first": "こんにちは。<babyMe></babyMe>大人になっても中身は子ども。<firstNote>人生、まだまだ模索中です。¹</firstNote> 現在はFITに在学中で、プロダクトデザイナーを目指しています。幼い頃から、<worldBuilding>自分だけの世界をつくること</worldBuilding>が大好きです<catHeart></catHeart>。",
-    "second": "私の最初の絵の先生は、<emphasis>リンゴの描き方</emphasis>を教えてくれたニンテンドーDSのゲームでした。<secondNote>²</secondNote> 今では<pointeShoes>トウシューズ</pointeShoes>を脱ぎ、酷使しすぎたノートPCを相棒にしています。",
+    "second": "私の最初の絵の先生は、<secondNote>リンゴの描き方</secondNote>を教えてくれたニンテンドーDSのゲームでした。² 今では<pointeShoes>トウシューズ</pointeShoes>を脱ぎ、酷使しすぎたノートPCを相棒にしています。",
     "third": "民間理論、<ghibli><miyazaki>宮崎駿</miyazaki></ghibli>、NYで一番おいしいほうじ茶ラテのお店についてなら、いくらでも語れます。最近は、左派の逆張り文化について<fingerHeart>考察</fingerHeart>しつつ、ニューヨーク・タイムズのクロスワードの<crossword>答え</crossword>を堂々と検索する日々を送っています。",
     "previewAlt": {
       "equation": "余弦のグラフと積分で、わかったことはゼロだと表すジョーク。",
@@ -53,12 +53,12 @@
   },
   "metadata": {
     "home": {
-      "title": "ココナ・アカツ｜ポートフォリオ",
-      "description": "FITで学び、プロダクトデザイナーを目指すココナ・アカツのポートフォリオ。自己紹介と主な制作実績をご覧いただけます。"
+      "title": "赤津　心花｜ポートフォリオ",
+      "description": "FITで学び、プロダクトデザイナーを目指す赤津　心花のポートフォリオ。自己紹介と主な制作実績をご覧いただけます。"
     },
     "about": {
-      "title": "プロフィール｜ココナ・アカツ",
-      "description": "ココナ・アカツの活動を写真で振り返り、制作で使うツールや取り組む分野を紹介します。"
+      "title": "プロフィール｜赤津　心花",
+      "description": "赤津　心花の活動を写真で振り返り、制作で使うツールや取り組む分野を紹介します。"
     }
   },
   "about": {
@@ -112,6 +112,12 @@
       "invalid": "A、B、Cのどれかを入力するか、上の作品を選んでね。",
       "clarify": "もう少し詳しく教えてくれる？",
       "missing": "キャロットが作品一覧でその作品を見つけられませんでした。"
+    },
+    "language": {
+      "toJa": "日本語に切り替えますね！🐰",
+      "toEn": "英語に切り替えますね。",
+      "alreadyJa": "もう日本語になっています。",
+      "alreadyEn": "もう英語になっています。"
     },
     "labels": {
       "close": "閉じる",
