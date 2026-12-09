@@ -1,9 +1,10 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { localizedPath, type Locale } from "@/i18n/routing";
 import { queueLocaleScramble, resumeLocaleScramble } from "./locale-scramble";
+import { startIntroTransition, warmLocaleFonts } from "./locale-transition";
 import styles from "./language-switcher.module.css";
 
 const preferenceKey = "koko-language";
@@ -34,6 +35,8 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
   const pathname = usePathname();
   const indicator = useRef<HTMLSpanElement>(null);
   const slide = useRef<Animation | null>(null);
+  // The language asked for last, until the route has caught up with it.
+  const requested = useRef<Locale | null>(null);
   const japanese = locale === "ja";
 
   useLayoutEffect(() => () => {
@@ -41,11 +44,23 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
     slide.current = null;
   }, [locale]);
 
-  function change(next: Locale) {
-    if (next === locale) return;
+  useLayoutEffect(() => {
+    requested.current = null;
+  }, [locale]);
+
+  useEffect(() => {
+    if (locale !== "en") return;
+    // Fetch the Japanese font subsets while the page is idle.
+    const timer = window.setTimeout(() => void warmLocaleFonts("ja"), 1500);
+    return () => window.clearTimeout(timer);
+  }, [locale]);
+
+  async function change(next: Locale) {
+    if (next === locale && !requested.current) return;
+    const returning = next === locale;
     const target = localizedPath(pathname, next);
     const destination = target + location.search + location.hash;
-    queueLocaleScramble(next, target);
+    requested.current = next;
     try {
       localStorage.setItem(preferenceKey, next);
     } catch {
@@ -58,17 +73,23 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
       menu.querySelector("summary")?.focus({ preventScroll: true });
     }
 
+    // The intro morphs from the click, not from the route change, so make sure
+    // its Japanese glyphs are ready (at most a short wait on a cold cache).
+    await Promise.race([warmLocaleFonts(next), new Promise((resolve) => window.setTimeout(resolve, 350))]);
+    startIntroTransition(locale, next);
+    if (!returning) queueLocaleScramble(next, target);
     router.push(destination, { scroll: false });
   }
 
   async function toggle() {
     if (slide.current?.playState === "running") return;
-    const next = japanese ? "en" : "ja";
+    const goingJapanese = (requested.current ?? locale) !== "ja";
+    const next = goingJapanese ? "ja" : "en";
     const thumb = indicator.current;
     if (thumb?.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       slide.current?.cancel();
-      const from = japanese ? "100%" : "0";
-      const to = japanese ? "0" : "100%";
+      const from = goingJapanese ? "0" : "100%";
+      const to = goingJapanese ? "100%" : "0";
       slide.current = thumb.animate(
         [{ transform: `translateX(${from})` }, { transform: `translateX(${to})` }],
         { duration: 200, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "forwards" },
@@ -79,7 +100,7 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
         return;
       }
     }
-    change(next);
+    await change(next);
   }
 
   return (
@@ -90,6 +111,8 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
       aria-label={label}
       aria-checked={japanese}
       onClick={() => void toggle()}
+      onPointerEnter={() => void warmLocaleFonts(japanese ? "en" : "ja")}
+      onFocus={() => void warmLocaleFonts(japanese ? "en" : "ja")}
     >
       <span className={styles.track} aria-hidden="true">
         <span ref={indicator} className={styles.indicator} />

@@ -51,7 +51,9 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
     <html
       lang={locale}
       suppressHydrationWarning
-      className={`${figtree.variable} ${instrumentSans.variable} ${instrumentSerif.variable} ${ibmPlexMono.variable}${locale === "ja" ? ` ${notoSansJP.variable}` : ""}`}
+      // The Japanese font variable is always present so the English page can set
+      // Japanese text in it while the intro morphs; its files only load once used.
+      className={`${figtree.variable} ${instrumentSans.variable} ${instrumentSerif.variable} ${ibmPlexMono.variable} ${notoSansJP.variable}`}
     >
       <body>
         <script dangerouslySetInnerHTML={{ __html: initializeTheme }} />
