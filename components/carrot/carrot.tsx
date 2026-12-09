@@ -24,6 +24,14 @@ function subscribeTouch(onChange: () => void) {
 export function Carrot() {
   const t = useTranslations("carrot");
   const [open, setOpen] = useState(() => peekCarrotSession()?.open ?? false);
+  const appliedSession = useRef(peekCarrotSession()?.version ?? 0);
+  // A carried chat opens on whichever Carrot is on screen after a language switch.
+  useEffect(() => {
+    const next = peekCarrotSession();
+    if (!next || next.version <= appliedSession.current) return;
+    appliedSession.current = next.version;
+    setOpen(next.open);
+  }, []);
   const [invite, setInvite] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);

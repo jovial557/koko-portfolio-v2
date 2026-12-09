@@ -14,7 +14,7 @@ import {
   isInvalidProjectSelection, projectMenu, projectMenuContext,
   projectMenuSuggestion, readProjectSelection,
 } from "./project-menu";
-import { carryCarrotSession, dropCarrotSession, peekCarrotSession } from "./carrot-session";
+import { carryCarrotSession, peekCarrotSession } from "./carrot-session";
 import { readLanguageRequest } from "./language-request";
 import { ToolLog } from "./tool-log";
 import { replyErrorMessage, streamReply } from "./stream-reply";
@@ -212,7 +212,18 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
   }, [anchor, expanded, open]);
 
   // A chat carried across a language switch goes straight back to the prompt.
+  // This also runs when Next reveals a kept route: take the newest conversation.
   const resuming = useRef(carried !== null);
+  const applied = useRef(carried?.version ?? 0);
+  useEffect(() => {
+    const next = peekCarrotSession();
+    if (!next || next.version <= applied.current) return;
+    applied.current = next.version;
+    resuming.current = true;
+    completed.current = [...next.completed];
+    nextId.current = Math.max(nextId.current, ...next.messages.map(({ id }) => id + 1));
+    setMessages(next.messages as ChatMessage[]);
+  }, []);
   useEffect(() => {
     if (!open) return;
     if (resuming.current) {
@@ -220,12 +231,6 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
       promptInput.current?.focus({ preventScroll: true });
     } else closeButton.current?.focus({ preventScroll: true });
   }, [open]);
-
-  // A carried conversation has been picked up once this chat has mounted.
-  useEffect(() => {
-    const timer = window.setTimeout(dropCarrotSession, 1000);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     const container = scroll.current;
