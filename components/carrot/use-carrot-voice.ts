@@ -103,6 +103,7 @@ export function useCarrotVoice() {
     const wasActive = request.current?.id === id;
     stop();
     if (wasActive) return;
+    const language = /[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/u.test(text) ? "ja" : "en";
     const chunks = speechChunks(text);
     if (!chunks.length) return;
 
@@ -115,24 +116,25 @@ export function useCarrotVoice() {
     try {
       for (const chunk of chunks) {
         const segment = chunk.text;
+        const cacheKey = `${language}:${segment}`;
         if (signal.aborted) return;
-        let clip = clips.current.get(segment);
+        let clip = clips.current.get(cacheKey);
         if (clip) {
-          clips.current.delete(segment);
-          clips.current.set(segment, clip);
+          clips.current.delete(cacheKey);
+          clips.current.set(cacheKey, clip);
         } else {
           setLoading(true);
           const response = await fetch("/api/voice", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: segment }),
+            body: JSON.stringify({ text: segment, language }),
             signal,
           });
           clip = await readClip(response);
           if (signal.aborted) return;
           if (!clip.blob.size) throw new Error("Empty voice clip");
           if (clip.blob.size <= maxCachedClipBytes) {
-            clips.current.set(segment, clip);
+            clips.current.set(cacheKey, clip);
             if (clips.current.size > maxCachedClips) {
               const oldest = clips.current.keys().next().value;
               if (oldest !== undefined) clips.current.delete(oldest);
@@ -145,7 +147,7 @@ export function useCarrotVoice() {
             if (request.current?.controller === controller) setHighlight(word && { ...word, id });
           });
         } catch (error) {
-          clips.current.delete(segment);
+          clips.current.delete(cacheKey);
           throw error;
         }
       }
