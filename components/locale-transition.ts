@@ -69,6 +69,82 @@ export function settleIntroTransition(id: number) {
   emit();
 }
 
+// ------------------------------------------------------------ smooth height
+//
+// Words change width as they swap languages, so the paragraphs gain and lose
+// whole lines in steps, and everything below the intro would lurch with them.
+// While a morph runs (and until it has caught up), the intro's box follows its
+// natural height with a short exponential ease: quick when growing, slower when
+// shrinking. The followed value lives here so a freshly mounted route tree
+// continues from where the previous one was.
+
+const followers = new Set<HTMLElement>();
+let followed: number | null = null;
+let followFrame = 0;
+let followLast = 0;
+const growTime = 70;
+const shrinkTime = 170;
+
+function visibleFollowers() {
+  return Array.from(followers).filter((element) => element.isConnected && element.getBoundingClientRect().width > 0);
+}
+
+function naturalHeight(elements: HTMLElement[]) {
+  let height = 0;
+  for (const element of elements) {
+    element.style.height = "auto";
+    height = Math.max(height, element.getBoundingClientRect().height);
+  }
+  return height;
+}
+
+function applyFollowed() {
+  for (const element of followers) element.style.height = followed === null ? "" : `${followed}px`;
+}
+
+function followTick(now: number) {
+  const visible = visibleFollowers();
+  if (!visible.length || followed === null) {
+    followed = null;
+    followFrame = 0;
+    applyFollowed();
+    return;
+  }
+  const target = naturalHeight(visible);
+  const dt = Math.min(64, now - followLast);
+  followLast = now;
+  followed += (target - followed) * (1 - Math.exp(-dt / (target > followed ? growTime : shrinkTime)));
+  const settled = Math.abs(target - followed) < 0.5;
+  if (settled && !current) {
+    followed = null;
+    followFrame = 0;
+    applyFollowed();
+    return;
+  }
+  applyFollowed();
+  followFrame = requestAnimationFrame(followTick);
+}
+
+function startFollowing() {
+  const visible = visibleFollowers();
+  if (!visible.length) return;
+  followed = naturalHeight(visible);
+  applyFollowed();
+  followLast = performance.now();
+  cancelAnimationFrame(followFrame);
+  followFrame = requestAnimationFrame(followTick);
+}
+
+/** Registers an intro box whose height follows the morph. Returns the cleanup. */
+export function followIntroHeight(element: HTMLElement) {
+  followers.add(element);
+  if (followed !== null) element.style.height = `${followed}px`;
+  return () => {
+    followers.delete(element);
+    element.style.height = "";
+  };
+}
+
 function introIsVisible() {
   return Array.from(document.querySelectorAll<HTMLElement>("[data-intro-columns]"))
     .some((element) => element.getBoundingClientRect().width > 0);
@@ -101,6 +177,7 @@ export function startIntroTransition(from: Locale, to: Locale) {
   motion.addEventListener("change", onMotionChange);
   startedAt = performance.now();
   current = { id: ++sequence, from, to, phase: "animating", elapsed: 0 };
+  startFollowing();
   emit();
   frame = requestAnimationFrame(tick);
   return true;

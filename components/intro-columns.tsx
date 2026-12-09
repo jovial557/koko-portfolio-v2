@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Fragment, useEffect, useMemo, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import type { Locale } from "@/i18n/routing";
 import babyMe from "@/public/images/baby-me.png";
 import catHeart from "@/public/images/cat-heart.png";
@@ -14,7 +14,9 @@ import {
   finalFrame, frameAt, needsJunctionGap, pendingLeaves, placedLeaves, plainText, planTransition, prepare,
   type Frame, type ParagraphPlan, type PNode, type RichNode,
 } from "./intro-morph";
-import { clearIntroTransition, registerWarmSample, settleIntroTransition, useIntroTransition } from "./locale-transition";
+import {
+  clearIntroTransition, followIntroHeight, registerWarmSample, settleIntroTransition, useIntroTransition,
+} from "./locale-transition";
 
 export type IntroCopy = Record<"first" | "second" | "third", Record<Locale, RichNode[]>>;
 
@@ -74,19 +76,29 @@ function renderRich(nodes: RichNode[]): ReactNode[] {
 // Morph state: words [from, to) of one language. Elements that span the cut are
 // rendered on both sides of it, each side with its own part of the phrase.
 function renderRange(
-  nodes: PNode[], from: number, to: number, text: (word: number) => string, skip?: Set<string>,
+  nodes: PNode[], from: number, to: number, text: (word: number) => ReactNode, skip?: Set<string>,
 ): ReactNode[] {
   const inside = (word: number) => word >= from && word < to;
   const out: ReactNode[] = [];
   nodes.forEach((node, index) => {
     if (node.kind === "text") {
       let value = "";
+      const flush = () => {
+        if (value) out.push(value);
+        value = "";
+      };
       for (const part of node.parts) {
         if ("word" in part) {
-          if (inside(part.word)) value += text(part.word);
+          if (!inside(part.word)) continue;
+          const piece = text(part.word);
+          if (typeof piece === "string") value += piece;
+          else {
+            flush();
+            out.push(<Fragment key={`${index}-${part.word}`}>{piece}</Fragment>);
+          }
         } else if (inside(part.attach)) value += part.glue;
       }
-      if (value) out.push(value);
+      flush();
       return;
     }
     if (node.empty) {
@@ -101,7 +113,14 @@ function renderRange(
 
 function Morph({ plan, frame }: { plan: ParagraphPlan; frame: Frame }) {
   const { from, to } = plan;
-  const incoming = renderRange(to.nodes, 0, frame.cut, (word) => frame.text[word]);
+  // A scrambling word starts faint and firms up as it settles, so letters
+  // arrive rather than pop.
+  const settling = new Map(frame.scrambling.map((word, i) => [word, frame.settle[i]]));
+  const incoming = renderRange(to.nodes, 0, frame.cut, (word) => {
+    const progress = settling.get(word);
+    if (progress === undefined) return frame.text[word];
+    return <span style={{ opacity: 0.35 + 0.65 * Math.min(1, progress) ** 0.8 }}>{frame.text[word]}</span>;
+  });
   for (const tag of pendingLeaves(plan, frame)) incoming.push(<Fragment key={`pending-${tag}`}>{element(tag, null, true)}</Fragment>);
   const outgoing = frame.rest < from.words.length || from.nodes.length
     ? renderRange(from.nodes, frame.rest, from.words.length, (word) => from.words[word].text, placedLeaves(plan, frame))
@@ -146,6 +165,11 @@ export function IntroColumns({ locale, copy }: { locale: Locale; copy: IntroCopy
 
   const holding = transition?.phase === "holding";
 
+  // The block below the intro follows its height smoothly instead of jumping
+  // a line at a time as the text reflows.
+  const columns = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => (columns.current ? followIntroHeight(columns.current) : undefined), []);
+
   function paragraph(key: (typeof keys)[number]) {
     const index = keys.indexOf(key);
     if (!transition || !plan) {
@@ -165,7 +189,7 @@ export function IntroColumns({ locale, copy }: { locale: Locale; copy: IntroCopy
   }
 
   return (
-    <div className="intro-columns" data-intro-columns="">
+    <div ref={columns} className="intro-columns" data-intro-columns="">
       <div>
         {paragraph("first")}
         {paragraph("second")}

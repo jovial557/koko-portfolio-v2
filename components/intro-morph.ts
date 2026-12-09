@@ -285,22 +285,29 @@ const minLife = 50;
 const maxLife = 100;
 export const scrambleQuantum = 34;
 
+// The front eases in and out: it leaves gently, runs through the middle and
+// settles at the end, instead of marching at one speed. f and the result are 0..1.
+function warp(f: number) {
+  const eased = f < 0.5 ? Math.sqrt(f / 2) : 1 - Math.sqrt((1 - f) / 2);
+  return 0.6 * eased + 0.4 * f;
+}
+
 export function planTransition(pairs: Array<{ from: Prepared; to: Prepared }>): Plan {
   const total = pairs.reduce((sum, pair) => sum + pair.to.weightBefore[pair.to.words.length], 0) || 1;
-  const perWeight = sweepDuration / total;
   const averageWord = total / Math.max(1, pairs.reduce((sum, pair) => sum + pair.to.words.length, 0));
-  const life = Math.min(maxLife, Math.max(minLife, averageWord * perWeight * 3.5));
+  const life = Math.min(maxLife, Math.max(minLife, averageWord * (sweepDuration / total) * 3.5));
+  const at = (weight: number) => warp(weight / total) * sweepDuration;
 
   let offset = 0;
   const paragraphs = pairs.map(({ from, to }) => {
-    const enter = to.words.map((_, i) => offset + to.weightBefore[i] * perWeight);
+    const enter = to.words.map((_, i) => at(offset + to.weightBefore[i]));
     const weight = to.weightBefore[to.words.length];
     const plan: ParagraphPlan = {
       from, to, map: alignWords(from, to), enter,
-      start: offset,
-      end: offset + weight * perWeight + life,
+      start: at(offset),
+      end: at(offset + weight) + life,
     };
-    offset += weight * perWeight;
+    offset += weight;
     return plan;
   });
   return { paragraphs, duration: Math.max(0, ...paragraphs.map((p) => p.end)) + 30, life };
@@ -353,8 +360,9 @@ export type Frame = {
   text: string[];
   // Outgoing words [rest, end) are still the original language.
   rest: number;
-  // The front's incoming word, for tests and diagnostics.
+  // The incoming words still scrambling, and how far each has settled (0..1).
   scrambling: number[];
+  settle: number[];
 };
 
 export function frameAt(plan: ParagraphPlan, elapsed: number, life: number): Frame {
@@ -363,6 +371,7 @@ export function frameAt(plan: ParagraphPlan, elapsed: number, life: number): Fra
   while (cut < enter.length && enter[cut] < elapsed) cut++;
   const text: string[] = [];
   const scramblingWords: number[] = [];
+  const settle: number[] = [];
   const quantum = Math.floor(elapsed / scrambleQuantum);
   for (let i = 0; i < cut; i++) {
     const age = elapsed - enter[i];
@@ -375,8 +384,9 @@ export function frameAt(plan: ParagraphPlan, elapsed: number, life: number): Fra
     const resolved = Math.min(length - 1, Math.floor((age / life) * length));
     text.push(scrambled(word, to.locale, resolved, i * 7919 + quantum * 104729));
     scramblingWords.push(i);
+    settle.push(age / life);
   }
-  return { cut, text, rest: map[cut], scrambling: scramblingWords };
+  return { cut, text, rest: map[cut], scrambling: scramblingWords, settle };
 }
 
 export function finalFrame(plan: ParagraphPlan): Frame {
@@ -385,6 +395,7 @@ export function finalFrame(plan: ParagraphPlan): Frame {
     text: plan.to.words.map((word) => word.text),
     rest: plan.from.words.length,
     scrambling: [],
+    settle: [],
   };
 }
 

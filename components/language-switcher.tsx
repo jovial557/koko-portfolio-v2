@@ -93,26 +93,21 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
     router.push(destination, { scroll: false });
   }
 
-  async function toggle() {
-    if (slide.current?.playState === "running") return;
+  function toggle() {
     const goingJapanese = (requested.current ?? locale) !== "ja";
     const next = goingJapanese ? "ja" : "en";
     const thumb = indicator.current;
+    // The thumb and the text move together, from the very click.
     if (thumb?.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      slide.current?.cancel();
       const from = goingJapanese ? "0" : "100%";
       const to = goingJapanese ? "100%" : "0";
+      slide.current?.cancel();
       slide.current = thumb.animate(
         [{ transform: `translateX(${from})` }, { transform: `translateX(${to})` }],
-        { duration: 200, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "forwards" },
+        { duration: 220, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "forwards" },
       );
-      try {
-        await slide.current.finished;
-      } catch {
-        return;
-      }
     }
-    await change(next);
+    void change(next);
   }
 
   return (
@@ -122,7 +117,7 @@ export function LanguageSwitcher({ locale, label }: { locale: Locale; label: str
       role="switch"
       aria-label={label}
       aria-checked={japanese}
-      onClick={() => void toggle()}
+      onClick={toggle}
       onPointerEnter={() => void warmLocaleFonts(japanese ? "en" : "ja")}
       onFocus={() => void warmLocaleFonts(japanese ? "en" : "ja")}
     >

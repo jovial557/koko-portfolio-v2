@@ -8,6 +8,7 @@ const progressiveSteps = 18;
 // Headings and labels resolve within about this long, however many letters.
 const resolveBudget = 400;
 const minStep = 16;
+const beatTime = 52;
 const maxStep = 40;
 
 const transitionKey = "koko-locale-transition";
@@ -174,7 +175,19 @@ function scrambleLocalizedText(locale: Locale, pathname: string) {
   overlay.setAttribute("aria-hidden", "true");
   document.body.append(overlay);
 
-  function render(resolved: number) {
+  // Letters change on a steady beat, not on every display frame, which would
+  // read as a strobe.
+  const letters = new Map<Glyph, string>();
+  let beat = -1;
+  function letterFor(glyph: Glyph, current: number) {
+    const known = letters.get(glyph);
+    if (known && current === beat) return known;
+    const next = randomScrambleCharacter(locale);
+    letters.set(glyph, next);
+    return next;
+  }
+
+  function render(resolved: number, current = 0) {
     const highlight = highlights ? new Highlight() : undefined;
     const fragment = document.createDocumentFragment();
     const styles = new Map<HTMLElement, CSSStyleDeclaration>();
@@ -201,7 +214,7 @@ function scrambleLocalizedText(locale: Locale, pathname: string) {
       }
 
       const letter = document.createElement("span");
-      letter.textContent = scrambling ? randomScrambleCharacter(locale) : "";
+      letter.textContent = scrambling ? letterFor(glyph, current) : "";
       Object.assign(letter.style, {
         left: `${rect.left}px`,
         top: `${rect.top}px`,
@@ -237,6 +250,7 @@ function scrambleLocalizedText(locale: Locale, pathname: string) {
       for (const glyph of glyphs.slice(start, start + windowSize)) paint(glyph, true);
     }
 
+    beat = current;
     overlay.replaceChildren(fragment);
     if (highlight) highlights?.set(highlightName, highlight);
     return active;
@@ -250,7 +264,7 @@ function scrambleLocalizedText(locale: Locale, pathname: string) {
   let frame = 0;
   function tick(now: number) {
     const elapsed = now - begin;
-    if (location.pathname === pathname && render(Math.floor(elapsed / step))) {
+    if (location.pathname === pathname && render(Math.floor(elapsed / step), Math.floor(elapsed / beatTime))) {
       frame = requestAnimationFrame(tick);
     } else cleanup();
   }
