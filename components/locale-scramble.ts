@@ -16,6 +16,7 @@ let pendingFrame = 0;
 let stopActiveScramble: (() => void) | undefined;
 let pendingTransition: LocaleTransition | undefined;
 let checkedTransition = false;
+let outgoingParagraphs = new Map<string, ParagraphSnapshot>();
 
 type LocaleTransition = {
   locale: Locale;
@@ -27,6 +28,8 @@ type LocaleTransition = {
 
 export function queueLocaleScramble(locale: Locale, pathname: string) {
   checkedTransition = true;
+  stopActiveScramble?.();
+  outgoingParagraphs = captureParagraphs(locale === "ja" ? "en" : "ja");
   const transition = { locale, pathname, x: scrollX, y: scrollY, expires: Date.now() + 10000 };
   try {
     sessionStorage.setItem(transitionKey, JSON.stringify(transition));
@@ -76,7 +79,9 @@ function scheduleLocaleScramble({ locale, pathname, x, y, expires }: LocaleTrans
           // Storage is only needed if the router loads a fresh document.
         }
         pendingTransition = undefined;
-        stopActiveScramble = scrambleLocalizedText(locale, pathname);
+        const source = outgoingParagraphs;
+        outgoingParagraphs = new Map();
+        stopActiveScramble = scrambleLocalizedText(locale, pathname, source);
         return;
       }
     }
@@ -137,7 +142,8 @@ function readText(locale: Locale) {
     if (!element.getClientRects().length || !element.getBoundingClientRect().width) continue;
     const main = element.closest("main[lang]");
     if (main && main.getAttribute("lang") !== locale) continue;
-    const sequential = element.matches("p");
+    if (element.matches("p")) continue;
+    const sequential = false;
     const glyphs: Glyph[] = [];
     let wordCount = 0;
     for (const node of textNodes(element)) {
@@ -170,14 +176,151 @@ function textBackground(element: HTMLElement) {
   return "var(--surface)";
 }
 
-function scrambleLocalizedText(locale: Locale, pathname: string) {
+type Word = { node: Text; start: number; end: number };
+type ParagraphSnapshot = { paragraph: HTMLElement; typography: Partial<CSSStyleDeclaration>; locale: Locale };
+
+function typography(element: HTMLElement): Partial<CSSStyleDeclaration> {
+  const css = getComputedStyle(element);
+  return {
+    fontFamily: css.fontFamily, fontSize: css.fontSize, fontWeight: css.fontWeight,
+    fontStyle: css.fontStyle, lineHeight: css.lineHeight, letterSpacing: css.letterSpacing,
+    wordSpacing: css.wordSpacing, lineBreak: css.lineBreak, overflowWrap: css.overflowWrap,
+    whiteSpace: css.whiteSpace,
+  };
+}
+
+function captureParagraphs(locale: Locale) {
+  const result = new Map<string, ParagraphSnapshot>();
+  for (const p of document.querySelectorAll<HTMLElement>('main[lang="' + locale + '"] p[data-locale-text]')) {
+    const key = p.dataset.localeText;
+    if (!key || !p.getBoundingClientRect().width) continue;
+    result.set(key, { paragraph: p.cloneNode(true) as HTMLElement, typography: typography(p), locale });
+  }
+  return result;
+}
+
+function paragraphWords(paragraph: HTMLElement, locale: Locale): Word[] {
+  const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(locale, { granularity: "word" }) : undefined;
+  const result: Word[] = [];
+  for (const node of textNodes(paragraph)) {
+    const words = segmenter
+      ? Array.from(segmenter.segment(node.data))
+      : Array.from(node.data.matchAll(locale === "ja" ? /[\p{L}\p{N}]/gu : /[\p{L}\p{N}]+/gu), m => ({ segment: m[0], index: m.index ?? 0 }));
+    for (const { segment, index } of words) {
+      if (/[\p{L}\p{N}]/u.test(segment)) result.push({ node, start: index, end: index + segment.length });
+    }
+  }
+  return result;
+}
+
+function prefix(paragraph: HTMLElement, word: Word) {
+  const range = document.createRange();
+  range.setStart(paragraph, 0);
+  range.setEnd(word.node, word.start);
+  return range.cloneContents();
+}
+
+function suffix(paragraph: HTMLElement, word: Word) {
+  const range = document.createRange();
+  range.setStart(word.node, word.start);
+  range.setEnd(paragraph, paragraph.childNodes.length);
+  return range.cloneContents();
+}
+
+// The temporary paragraph is normal document-flow content, never an overlay.
+// Each frame combines a real translated prefix with the still-visible original suffix.
+function startParagraphTransition(locale: Locale, source: Map<string, ParagraphSnapshot>) {
+  const entries = [];
+  const targets = Array.from(document.querySelectorAll<HTMLElement>('main[lang="' + locale + '"] p[data-locale-text]'))
+    .filter(p => p.getBoundingClientRect().width);
+  targets.sort((a, b) => sweepOrder.indexOf(a.dataset.localeText ?? "") - sweepOrder.indexOf(b.dataset.localeText ?? ""));
+  let offset = 0;
+  for (const target of targets) {
+    const old = source.get(target.dataset.localeText ?? "");
+    if (!old) continue;
+    const incoming = target.cloneNode(true) as HTMLElement;
+    const from = paragraphWords(old.paragraph, old.locale);
+    const to = paragraphWords(incoming, locale);
+    if (!from.length || !to.length) continue;
+    const clone = old.paragraph.cloneNode(true) as HTMLElement;
+    clone.removeAttribute("data-locale-text");
+    clone.setAttribute("aria-hidden", "true");
+    clone.inert = true;
+    clone.lang = old.locale;
+    Object.assign(clone.style, old.typography);
+    const targetTypography = typography(target);
+    const display = target.style.display;
+    const priority = target.style.getPropertyPriority("display");
+    target.before(clone);
+    target.style.setProperty("display", "none", "important");
+    entries.push({ target, clone, incoming, old, from, to, display, priority, targetTypography, offset, last: -1 });
+    offset += to.length;
+  }
+
+  // Approximately 1.4 seconds for the complete intro, with one active word.
+  const step = Math.max(20, Math.min(38, 1400 / Math.max(1, offset)));
+  function finish(entry: typeof entries[number]) {
+    entry.clone.remove();
+    if (entry.display) entry.target.style.setProperty("display", entry.display, entry.priority);
+    else entry.target.style.removeProperty("display");
+  }
+  function render(elapsed: number) {
+    let active = false;
+    for (const entry of entries) {
+      const index = Math.floor(elapsed / step) - entry.offset;
+      if (index < 0) { active = true; continue; }
+      if (index >= entry.to.length) {
+        if (entry.clone.isConnected) finish(entry);
+        continue;
+      }
+      if (!entry.clone.isConnected || !entry.target.isConnected) { finish(entry); continue; }
+      active = true;
+      if (index === entry.last) continue;
+      entry.last = index;
+      entry.clone.lang = locale;
+      Object.assign(entry.clone.style, entry.targetTypography);
+      const current = entry.to[index];
+      const fragment = prefix(entry.incoming, current);
+      const word = current.node.data.slice(current.start, current.end);
+      const token = document.createElement("span");
+      token.style.cssText = "position:relative;display:inline-block;white-space:nowrap;vertical-align:baseline";
+      const measure = document.createElement("span");
+      measure.textContent = word;
+      measure.style.visibility = "hidden";
+      const random = document.createElement("span");
+      random.textContent = Array.from(word, char => /[\p{L}\p{N}]/u.test(char) ? randomScrambleCharacter(locale) : char).join("");
+      random.style.cssText = "position:absolute;inset:0;overflow:hidden;white-space:nowrap;pointer-events:none";
+      token.append(measure, random);
+      fragment.append(token);
+      const remainingIndex = Math.floor((index + 1) * entry.from.length / entry.to.length);
+      if (remainingIndex < entry.from.length) {
+        const remaining = document.createElement("span");
+        remaining.lang = entry.old.locale;
+        Object.assign(remaining.style, entry.old.typography);
+        const tail = suffix(entry.old.paragraph, entry.from[remainingIndex]);
+        // Match inline media by source URL so a translated prefix and an
+        // original suffix cannot display the same illustration twice.
+        const seen = new Set(Array.from(fragment.querySelectorAll("img"), img => img.getAttribute("src")));
+        for (const img of tail.querySelectorAll("img")) if (seen.has(img.getAttribute("src"))) img.remove();
+        remaining.append(tail);
+        if (locale === "en" || entry.old.locale === "en") fragment.append(document.createTextNode(" "));
+        fragment.append(remaining);
+      }
+      entry.clone.replaceChildren(fragment);
+    }
+    return active;
+  }
+  return { render, cleanup: () => entries.forEach(finish) };
+}
+
+function scrambleLocalizedText(locale: Locale, pathname: string, source: Map<string, ParagraphSnapshot>) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   if (reduced.matches) return;
   const highlights = typeof globalThis.Highlight === "function" ? globalThis.CSS?.highlights : undefined;
   const backgrounds = new Map<HTMLElement, string>();
 
+  const paragraphs = startParagraphTransition(locale, source);
   const targets = readText(locale);
-  if (!targets.length) return;
 
   // Only one body-copy word animates at any moment, in reading order.
   const ordered = sweepOrder.flatMap((key) => targets.filter((target) => target.sequential && target.key === key));
@@ -200,7 +343,7 @@ function scrambleLocalizedText(locale: Locale, pathname: string) {
     const fragment = document.createDocumentFragment();
     const styles = new Map<HTMLElement, CSSStyleDeclaration>();
     const { clientWidth, clientHeight } = document.documentElement;
-    let active = false;
+    let active = paragraphs.render(elapsed);
 
     function paint(glyph: Glyph, scrambling: boolean) {
       const parent = glyph.node.parentElement;
@@ -291,6 +434,7 @@ function scrambleLocalizedText(locale: Locale, pathname: string) {
     reduced.removeEventListener("change", cleanup);
     highlights?.delete(highlightName);
     overlay.remove();
+    paragraphs.cleanup();
   }
 
   reduced.addEventListener("change", cleanup);
