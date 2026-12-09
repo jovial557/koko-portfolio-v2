@@ -6,10 +6,10 @@ const highlightName = "locale-scramble";
 const progressiveWindow = 10;
 const progressiveSteps = 18;
 // Headings and labels resolve within about this long, however many letters.
-const resolveBudget = 400;
+const resolveBudget = 580;
 const minStep = 16;
-const beatTime = 52;
-const maxStep = 40;
+const beatTime = 64;
+const maxStep = 56;
 
 const transitionKey = "koko-locale-transition";
 let pendingFrame = 0;

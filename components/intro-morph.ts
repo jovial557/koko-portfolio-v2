@@ -279,10 +279,10 @@ export type ParagraphPlan = {
 
 export type Plan = { paragraphs: ParagraphPlan[]; duration: number; life: number };
 
-// A fast front: the whole intro sweeps in about 1 s, a few words wide.
-const sweepDuration = 1000;
-const minLife = 50;
-const maxLife = 100;
+// A brisk front: the whole intro sweeps in about 1.5 s, a few words wide.
+const sweepDuration = 1500;
+const minLife = 65;
+const maxLife = 130;
 export const scrambleQuantum = 34;
 
 // The front eases in and out: it leaves gently, runs through the middle and

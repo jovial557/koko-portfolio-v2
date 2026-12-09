@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { createPortal } from "react-dom";
 import { portfolioSections } from "@/lib/carrot/project-links";
 import { CarrotChat } from "./carrot-chat";
+import { peekCarrotSession } from "./carrot-session";
 import { PersonalizePanel } from "./personalize-panel";
 import { useCarrotGuide } from "./use-carrot-guide";
 import { useCarrotMotion } from "./use-carrot-motion";
@@ -22,7 +23,7 @@ function subscribeTouch(onChange: () => void) {
 
 export function Carrot() {
   const t = useTranslations("carrot");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => peekCarrotSession()?.open ?? false);
   const [invite, setInvite] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
