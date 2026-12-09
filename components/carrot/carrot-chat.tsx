@@ -211,8 +211,14 @@ export function CarrotChat({ open, anchor, reduced, onHide, onGuide, onResetGuid
     };
   }, [anchor, expanded, open]);
 
+  // A chat carried across a language switch goes straight back to the prompt.
+  const resuming = useRef(carried !== null);
   useEffect(() => {
-    if (open) closeButton.current?.focus({ preventScroll: true });
+    if (!open) return;
+    if (resuming.current) {
+      resuming.current = false;
+      promptInput.current?.focus({ preventScroll: true });
+    } else closeButton.current?.focus({ preventScroll: true });
   }, [open]);
 
   // A carried conversation has been picked up once this chat has mounted.
